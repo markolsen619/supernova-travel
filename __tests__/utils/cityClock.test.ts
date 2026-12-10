@@ -69,3 +69,25 @@ describe('routeBounds', () => {
     expect(b.ne).toEqual([19.04, 50.08]);
   });
 });
+
+describe('cityCamera continuity across phases (final review I4)', () => {
+  const near = (a: { center: [number, number]; zoom: number; pitch: number; bearing: number }, b: typeof a) => {
+    expect(Math.abs(a.zoom - b.zoom)).toBeLessThan(0.3);
+    expect(Math.abs(a.pitch - b.pitch)).toBeLessThan(3);
+    expect(Math.abs(a.bearing - b.bearing)).toBeLessThan(3);
+    expect(Math.abs(a.center[0] - b.center[0])).toBeLessThan(0.05);
+    expect(Math.abs(a.center[1] - b.center[1])).toBeLessThan(0.05);
+  };
+  it('leaving a city: the leg starts where the stay ended', () => {
+    const leg = plan.phases.find((p) => p.kind === 'leg')!;
+    near(cityCamera(plan, cities, lines, leg.at - 1), cityCamera(plan, cities, lines, leg.at));
+  });
+  it('the end starts where the last city ended', () => {
+    const end = plan.phases[plan.phases.length - 1];
+    near(cityCamera(plan, cities, lines, end.at - 1), cityCamera(plan, cities, lines, end.at));
+  });
+  it('arriving: the arrive starts where the leg ended', () => {
+    const arrive2 = plan.phases.filter((p) => p.kind === 'arrive')[1];
+    near(cityCamera(plan, cities, lines, arrive2.at - 1), cityCamera(plan, cities, lines, arrive2.at));
+  });
+});

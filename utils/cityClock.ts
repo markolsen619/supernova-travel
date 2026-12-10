@@ -51,10 +51,18 @@ export function cityCamera(plan: CityPlan, cities: PlaybackCity[], legLines: [nu
     pitch: 0, bearing: 0,
   };
   const over = (i: number, bearing: number): CityCamera => ({ center: [cities[i].lng, cities[i].lat], zoom: CITY_ZOOM, pitch: CITY_PITCH, bearing });
+  // The camera at the end of a city's stay (photos / circle drift to 20°): where its leg and the end both start.
+  const stayEnd = (i: number): CityCamera => over(i, 20);
+  const blend = (from: CityCamera, to: CityCamera, e: number): CityCamera => ({
+    center: [lerp(from.center[0], to.center[0], e), lerp(from.center[1], to.center[1], e)],
+    zoom: lerp(from.zoom, to.zoom, e), pitch: lerp(from.pitch, to.pitch, e), bearing: lerp(from.bearing, to.bearing, e),
+  });
   switch (phase.kind) {
     case 'opening':
-    case 'end':
       return overview;
+    case 'end':
+      // Ease out of the last city to the whole route, never a cut.
+      return blend(stayEnd(cities.length - 1), overview, ease(t));
     case 'arrive': {
       const prevLeg = plan.phases.find((p) => p.kind === 'leg' && p.to === phase.city);
       const from = prevLeg ? { center: [cities[phase.city].lng, cities[phase.city].lat] as [number, number], zoom: 8, pitch: 30, bearing: 0 } : overview;
@@ -76,7 +84,14 @@ export function cityCamera(plan: CityPlan, cities: PlaybackCity[], legLines: [nu
       const spanDeg = Math.max(Math.abs(cities[phase.to].lng - cities[phase.from].lng), Math.abs(cities[phase.to].lat - cities[phase.from].lat) * 1.6);
       // Lift off the city, cruise framing the leg, settle toward the next city's approach.
       const cruise = Math.min(zoomForSpan(spanDeg * 1.4), 9);
-      const zoom = t < 0.2 ? lerp(CITY_ZOOM - 3, cruise, t / 0.2) : t > 0.8 ? lerp(cruise, 8, (t - 0.8) / 0.2) : cruise;
+      // Lift off from exactly where the stay ended (zoom 12.5, pitch 45, bearing 20), cruise, then settle at the next
+      // city's approach (zoom 8, pitch 30) — where its arrive starts.
+      const start = stayEnd(phase.from);
+      if (t < 0.2) {
+        const e = ease(t / 0.2);
+        return { center: [lng, lat], zoom: lerp(start.zoom, cruise, e), pitch: lerp(start.pitch, 30, e), bearing: lerp(start.bearing, 0, e) };
+      }
+      const zoom = t > 0.8 ? lerp(cruise, 8, ease((t - 0.8) / 0.2)) : cruise;
       return { center: [lng, lat], zoom, pitch: 30, bearing: 0 };
     }
   }
