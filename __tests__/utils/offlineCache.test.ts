@@ -9,6 +9,10 @@ const allowed = new Set(['t1']);
 const U = 'u1';
 
 describe('shouldPersistQuery', () => {
+  it('keeps an offline trip’s leg modes', () => {
+    expect(shouldPersistQuery(['legModes', 't1'], true, new Set(['t1']), 'u1')).toBe(true);
+    expect(shouldPersistQuery(['legModes', 't2'], true, new Set(['t1']), 'u1')).toBe(false);
+  });
   it('keeps the profile Trips tab lists (own + joined, own profile)', () => {
     expect(shouldPersistQuery(['trips', U, 'withJoined'], true, allowed, U)).toBe(true);
     expect(shouldPersistQuery(['trips', U, 'all'], true, allowed, U)).toBe(true);
@@ -144,7 +148,7 @@ describe('looksOffline', () => {
 
 describe('PERSISTED_ROOTS', () => {
   it('lists every root the persister keeps, so each gets a long gcTime', () => {
-    expect([...PERSISTED_ROOTS].sort()).toEqual(['boardingPasses', 'myTrips', 'packingItems', 'reservations', 'sharedTripBookings', 'trip', 'tripBookings', 'trips'].sort());
+    expect([...PERSISTED_ROOTS].sort()).toEqual(['boardingPasses', 'legModes', 'myTrips', 'packingItems', 'reservations', 'sharedTripBookings', 'trip', 'tripBookings', 'trips'].sort());
   });
 });
 

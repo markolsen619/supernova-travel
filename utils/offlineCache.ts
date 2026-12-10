@@ -12,7 +12,7 @@ export const OFFLINE_TRIP_CAP = 40;
 
 /** Per-user lists (key length 2: [root, uid]) and trip details (filtered by the offline trip set). */
 const USER_LISTS = new Set(['trips', 'myTrips', 'boardingPasses', 'reservations']);
-const TRIP_DETAILS = new Set(['trip', 'tripBookings', 'packingItems']);
+const TRIP_DETAILS = new Set(['trip', 'tripBookings', 'packingItems', 'legModes']);
 export const PERSISTED_ROOTS = [...USER_LISTS, ...TRIP_DETAILS, 'sharedTripBookings'] as const;
 
 /** The profile Trips tab lists that are the user's own ('withJoined' on the tab, 'all' via their own profile). */
