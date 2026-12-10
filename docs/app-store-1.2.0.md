@@ -19,11 +19,11 @@ Tell it where you're going, when, and how you like to travel. It builds a day-by
 HOME
 • Today's plan while you're traveling, with the weather, your next trip with a countdown, and what's coming up
 • On flight day: a check-in reminder, when to leave for the airport, and your flight live on the Lock Screen (Pro)
-• A Home Screen widget with your next stop, today's flight or the countdown to your next trip
+• A Home Screen widget with your next stop, flight or countdown
 
 DISCOVER
 • Browse 89 destinations by region and vibe — beaches, food, culture, nightlife and more
-• Each destination has itineraries from the Supernova team and other travelers, labeled by style, plus the places they keep coming back to
+• Each destination has itineraries from the Supernova team and other travelers, plus the places they keep coming back to
 • Spin the globe to see where travelers are heading, what's trending, and which friends are on a trip right now
 
 SAVE IT FOR LATER
@@ -32,14 +32,13 @@ SAVE IT FOR LATER
 
 PLAN
 • Generate a full itinerary with AI from a destination, your dates and a travel style — trips of up to three weeks, with each day kept in one part of town
-• Ask Nova, your trip planner, to change any part of a trip, or ask about the place: its history, a useful phrase, tipping, little-known facts. You see every change before it happens
-• Build trips by hand instead, day by day, or make any trip you can see your own as a starting point
+• Ask Nova, your trip planner, to change any part of a trip, or ask about the place. You see every change before it happens
+• Build trips by hand, or make any trip you can see your own
 • Add a trip you've already taken from your photos, with its places and days worked out for you
-• Plan multi-city trips city by city: set the nights in each, reorder them, and open one city at a time
+• Plan multi-city trips: set the nights in each city and reorder them
 • Weather and public holidays for each day, tickets and tours for the sights on your trip, and directions to any stop in Maps
-• Before you go: plugs, money, tipping, emergency numbers, driving and tap water for every country on your trip, and an eSIM
-• Packing suggestions from the forecast and your plans, and train and bus searches between your cities
-• See every stop on a 3D map with landmarks and terrain, or in satellite view, and play your trip back as a calm flyover
+• Before you go: plugs, money, tipping and emergency numbers for each country, an eSIM, packing ideas and train searches
+• See every stop on a 3D map or in satellite view, and play your trip back as a flyover
 • Your trips and boarding passes open without a connection, so they're there on the plane
 
 TRAVEL TOGETHER
@@ -50,7 +49,7 @@ YOUR TRAVEL WALLET
 • Boarding passes with a scannable code, so you're not digging through email at the gate
 • Add a boarding pass to Apple Wallet; when its gate or time changes, the pass in Wallet updates too
 • Subscribe to your trips in Apple Calendar or Google Calendar: trip days, flights, stays and reservations, kept up to date
-• Hotels, cars, restaurants, trains, buses and ferries in one list, grouped by trip
+• Hotels, cars, restaurants and trains in one list, grouped by trip
 • Forward confirmation emails to your own Supernova address and they land in your wallet, matched to your trip (Pro)
 
 SHARE
