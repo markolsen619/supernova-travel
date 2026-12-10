@@ -1,7 +1,7 @@
 // functions/src/legModeFunctions.ts
 import * as admin from 'firebase-admin';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { cityNights, legInputsChanged, legModes, sameModes, tripCities, type LegBooking } from './legModes';
+import { cityNights, legBookings, legInputsChanged, legModes, sameModes, tripCities, type LegBooking } from './legModes';
 import { tripStartDay } from './bookingStops';
 
 const db = admin.firestore();
@@ -21,11 +21,12 @@ export async function syncLegModes(tripId: string): Promise<'written' | 'unchang
     return had ? 'deleted' : 'skipped';
   }
   const members = new Set<string>([trip.authorUid, ...((trip.collaborators ?? []) as string[])].filter(Boolean));
-  const bookings: LegBooking[] = [];
+  const linked: LegBooking[] = [];
   for (const [kind, col] of [['boarding_pass', 'boarding_passes'], ['reservation', 'reservations']] as const) {
     const snap = await db.collection(col).where('tripId', '==', tripId).get();
-    snap.docs.forEach((d) => { if (members.has(d.get('ownerUid'))) bookings.push({ kind, data: d.data() }); });
+    snap.docs.forEach((d) => linked.push({ kind, data: d.data() }));
   }
+  const bookings = legBookings(linked, tripId, members);
   const allNumbered = cities.every((c) => typeof c.nights === 'number' && c.nights >= 1);
   const dayCities = allNumbered ? [] : (await db.collection(`trips/${tripId}/days`).orderBy('dayNumber').get())
     .docs.map((d) => (typeof d.get('destinationIndex') === 'number' ? d.get('destinationIndex') : 0));

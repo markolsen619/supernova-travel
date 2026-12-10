@@ -5,7 +5,7 @@ import os from 'node:os';
 const require = createRequire(import.meta.url);
 const admin = require('../functions/node_modules/firebase-admin');
 admin.initializeApp({ credential: admin.credential.cert(require(`${os.homedir()}/.config/supernova/service-account.json`)) });
-const { tripCities, cityNights, legModes, sameModes } = require('../functions/lib/legModes.js');
+const { tripCities, cityNights, legModes, sameModes, legBookings } = require('../functions/lib/legModes.js');
 const { tripStartDay } = require('../functions/lib/bookingStops.js');
 
 const db = admin.firestore();
@@ -20,10 +20,11 @@ for (const t of trips) {
   const cities = tripCities(trip);
   if (cities.length < 2) continue;
   const members = new Set([trip.authorUid, ...(trip.collaborators ?? [])].filter(Boolean));
-  const bookings = [];
+  const linked = [];
   for (const [kind, col] of [['boarding_pass', 'boarding_passes'], ['reservation', 'reservations']]) {
-    (await db.collection(col).where('tripId', '==', t.id).get()).docs.forEach((d) => { if (members.has(d.get('ownerUid'))) bookings.push({ kind, data: d.data() }); });
+    (await db.collection(col).where('tripId', '==', t.id).get()).docs.forEach((d) => linked.push({ kind, data: d.data() }));
   }
+  const bookings = legBookings(linked, t.id, members);
   const dayCities = (await db.collection(`trips/${t.id}/days`).orderBy('dayNumber').get()).docs.map((d) => d.get('destinationIndex') ?? 0);
   const modes = legModes(cities, cityNights(cities, dayCities), tripStartDay(trip), bookings);
   const ref = db.doc(`trips/${t.id}/travel/legModes`);

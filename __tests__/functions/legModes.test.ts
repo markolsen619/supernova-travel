@@ -1,5 +1,5 @@
 // __tests__/functions/legModes.test.ts
-import { tripCities, cityNights, arrivalDays, legModes, legInputsChanged, sameModes, type LegCity, type LegBooking } from '../../functions/src/legModes';
+import { tripCities, cityNights, arrivalDays, legModes, legInputsChanged, sameModes, legBookings, type LegCity, type LegBooking } from '../../functions/src/legModes';
 
 const city = (name: string, lat: number, lng: number, nights: number | null = 2): LegCity => ({ name, lat, lng, nights });
 const PRG = city('Prague', 50.08, 14.43, 3);
@@ -94,5 +94,19 @@ describe('sameModes', () => {
   it('compares arrays', () => {
     expect(sameModes(['train', null], ['train', null])).toBe(true);
     expect(sameModes(undefined, [])).toBe(false);
+  });
+});
+
+describe('legBookings (who may decide a leg)', () => {
+  const members = new Set(['u1', 'u2']);
+  const bp = (ownerUid: string, extra: Record<string, unknown> = {}) => ({ kind: 'reservation' as const, data: { ownerUid, tripId: 't1', ...extra } });
+  it('members’ bookings linked to the trip count', () => {
+    expect(legBookings([bp('u1'), bp('u2')], 't1', members)).toHaveLength(2);
+  });
+  it('a booking its owner kept off the trip (sharedWithTrip false) never decides a mode', () => {
+    expect(legBookings([bp('u1', { sharedWithTrip: false })], 't1', members)).toEqual([]);
+  });
+  it('non-members and other trips are left out', () => {
+    expect(legBookings([bp('u9'), bp('u1', { tripId: 't2' })], 't1', members)).toEqual([]);
   });
 });

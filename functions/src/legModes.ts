@@ -90,3 +90,11 @@ export function legInputsChanged(before?: Record<string, any>, after?: Record<st
 
 export const sameModes = (a: unknown, b: (LegMode | null)[]) =>
   Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/**
+ * The bookings that may decide a trip's legs: linked to it, owned by a member, and shared with the trip — a booking
+ * its owner kept off the trip (`sharedWithTrip: false`, as sharedBookings.sharedTripId reads it) never shows.
+ */
+export function legBookings(docs: LegBooking[], tripId: string, members: Set<string>): LegBooking[] {
+  return docs.filter((b) => b.data.sharedWithTrip !== false && b.data.tripId === tripId && members.has(b.data.ownerUid));
+}
