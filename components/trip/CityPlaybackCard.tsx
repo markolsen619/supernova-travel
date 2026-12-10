@@ -1,5 +1,5 @@
 // components/trip/CityPlaybackCard.tsx
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Airplane, Boat, Bus, Car, Train, type Icon } from 'phosphor-react-native';
@@ -22,13 +22,24 @@ export function CityPlaybackCard({ phase, card, bottom }: { phase: Phase; card: 
     Animated.spring(pop, { toValue: 1, ...SPRING }).start();
   }, [key, pop]);
   const photo = phase.kind === 'photo' ? phase.photo : null;
+  // A print shows only once its photo has drawn; one that fails (offline, deleted) is skipped — the card still shows.
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const printReady = !!photo && loadedUrl === photo.url;
   const LegIcon = phase.kind === 'leg' ? LEG_ICONS[phase.mode] : null;
   const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
   return (
     <View pointerEvents="none" style={[styles.wrap, { bottom }]}>
-      {photo ? (
-        <Animated.View style={[styles.print, { opacity: pop, transform: [{ scale }] }]}>
-          <Image source={{ uri: photo.url }} style={styles.photo} contentFit="cover" cachePolicy="disk" />
+      {photo && failedUrl !== photo.url ? (
+        <Animated.View style={[styles.print, { opacity: printReady ? pop : 0, transform: [{ scale }] }]}>
+          <Image
+            source={{ uri: photo.url }}
+            style={styles.photo}
+            contentFit="cover"
+            cachePolicy="disk"
+            onLoad={() => setLoadedUrl(photo.url)}
+            onError={() => setFailedUrl(photo.url)}
+          />
           <Text style={styles.place} numberOfLines={1}>{photo.place}</Text>
         </Animated.View>
       ) : null}

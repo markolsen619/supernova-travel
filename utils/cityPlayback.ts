@@ -152,3 +152,12 @@ export function pointAlong(line: [number, number][], t: number): [number, number
   const f = (goal - seg[k - 1]) / (seg[k] - seg[k - 1] || 1);
   return [line[k - 1][0] + (line[k][0] - line[k - 1][0]) * f, line[k - 1][1] + (line[k][1] - line[k - 1][1]) * f];
 }
+
+/** Which legs are drawn at `ms` (1/0 each): the whole route during the opening and the end; otherwise the legs
+ * travelled so far, including the one under way. */
+export function legsShown(plan: CityPlan, ms: number, legCount: number): number[] {
+  const { phase } = phaseAt(plan, ms);
+  if (phase.kind === 'opening' || phase.kind === 'end') return Array.from({ length: legCount }, () => 1);
+  const reached = phase.kind === 'leg' ? phase.from + 1 : cityAt(plan, ms);
+  return Array.from({ length: legCount }, (_, i) => (i < reached ? 1 : 0));
+}

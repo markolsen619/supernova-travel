@@ -55,7 +55,8 @@ import type { TripBooking } from '@/utils/bookingDays';
 import { useStopPhotos } from '@/hooks/useStopPhotos';
 import { useLegModes } from '@/hooks/useLegModes';
 import { CityPlaybackCard, LEG_ICONS } from '@/components/trip/CityPlaybackCard';
-import { arriveCard, circleCard, cityAt, cityPlan, legCard, legLine as cityLegLine, openingEyebrow as cityEyebrow, phaseAt, photoLimit, pointAlong, usesCityPlayback } from '@/utils/cityPlayback';
+import { arriveCard, circleCard, cityAt, cityPlan, legCard, legLine as cityLegLine, legsShown, openingEyebrow as cityEyebrow, phaseAt, photoLimit, pointAlong, usesCityPlayback } from '@/utils/cityPlayback';
+import { Image as ExpoImage } from 'expo-image';
 import { CLOCK_IDLE, cityCamera, cityClock } from '@/utils/cityClock';
 import { photosPerCity, playbackCities } from '@/utils/cityPlaybackInput';
 import { COUNTRY_INFO } from '@/constants/countryInfo';
@@ -466,7 +467,7 @@ export function TripMapView({
     stops: tripStops.map((st) => ({ id: st.activity.id, dayId: st.dayId, placeId: st.activity.placeId || null })),
     memberUids: memberUids ?? [],
     organizerUid: organizerUid ?? null,
-    enabled: flying || cityActive || film !== 'idle',
+    enabled: flying || cityMode || film !== 'idle',
   });
   // The director plans each flown day as a few seamless camera shots (utils/flyoverDirector, tested).
   const directorDays = useMemo<DirectorDay[]>(() => flightPaths.map((d) => {
@@ -491,7 +492,15 @@ export function TripMapView({
     filming && !canEdit ? {} : photosByStop,
     photoLimit(filming, playCities.length),
   ), [playCities, days, tripStops, photosByStop, filming, canEdit]);
-  const cityPlanned = useMemo(() => cityPlan(playCities, legModesDoc, cityPhotosPlanned, filming), [playCities, legModesDoc, cityPhotosPlanned, filming]);
+  const freshCityPlan = useMemo(() => cityPlan(playCities, legModesDoc, cityPhotosPlanned, filming), [playCities, legModesDoc, cityPhotosPlanned, filming]);
+  // Frozen while it plays: photos or leg modes arriving mid-playback would shift every phase under the running clock
+  // (the camera and cards would jump). A new play takes the latest plan.
+  const [lockedCityPlan, setLockedCityPlan] = useState<typeof freshCityPlan | null>(null);
+  useEffect(() => {
+    if (!cityActive) setLockedCityPlan(null);
+    else setLockedCityPlan((cur) => cur ?? freshCityPlan);
+  }, [cityActive, freshCityPlan]);
+  const cityPlanned = (cityActive && lockedCityPlan) || freshCityPlan;
   const cityLegLines = useMemo(
     () => playCities.slice(1).map((to, i) => {
       const leg = cityPlanned.phases.find((p) => p.kind === 'leg' && p.from === i);
@@ -500,6 +509,17 @@ export function TripMapView({
     [playCities, cityPlanned],
   );
   const cityNow = cityMode ? phaseAt(cityPlanned, clock.ms) : null;
+  // Which legs are drawn — the whole route in the opening and the end, else those travelled. The GeoJSON is rebuilt
+  // only when that changes, not on every clock tick.
+  const shownKey = cityMode && cityActive ? legsShown(cityPlanned, clock.ms, cityLegLines.length).join('') : '';
+  const cityLegsShape = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: cityLegLines.map((coords, i) => ({
+      type: 'Feature',
+      properties: { shown: shownKey[i] === '1' ? 1 : 0, color: palette.days[i % palette.days.length] },
+      geometry: { type: 'LineString', coordinates: coords },
+    })),
+  }), [cityLegLines, shownKey, palette.days]);
   const playing = flying || cityActive;
   const cityCardText = !cityNow ? '' : (() => {
     const ph = cityNow.phase;
@@ -543,7 +563,9 @@ export function TripMapView({
   const arrivingCity = cityActive && cityNow?.phase.kind === 'arrive' ? cityNow.phase.city : -1;
   useEffect(() => {
     if (arrivingCity < 0) return;
-    [...(cityPhotosPlanned[arrivingCity] ?? []), ...(cityPhotosPlanned[arrivingCity + 1] ?? [])].forEach((ph) => { Image.prefetch(ph.url).catch(() => false); });
+    const urls = [...(cityPhotosPlanned[arrivingCity] ?? []), ...(cityPhotosPlanned[arrivingCity + 1] ?? [])].map((ph) => ph.url);
+    // expo-image's own cache — the print draws with expo-image, so react-native's prefetch wouldn't warm it.
+    if (urls.length) ExpoImage.prefetch(urls, 'disk').catch(() => false);
   }, [arrivingCity, cityPhotosPlanned]);
 
   // Photos in the video only on trips you're on (owner, 2026-10-25): a video leaves Supernova, and someone
@@ -839,6 +861,7 @@ export function TripMapView({
   const handleRetryMap = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     dispatch({ type: 'stop' });
+    clockDispatch({ type: 'stop' });
     setMapKey((k) => k + 1);
     // The rebuilt map starts at the default camera; frame the trip again once it's there.
     setTimeout(fitAllStops, 400);
@@ -944,6 +967,7 @@ export function TripMapView({
       setPickerOpen(false);
       StatusBar.setHidden(true, 'fade');
       dispatch({ type: 'stop' });
+      clockDispatch({ type: 'stop' });
       fitAllStops();
       setFilm('opening');
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
@@ -993,6 +1017,7 @@ export function TripMapView({
     setPickerOpen(false);
     StatusBar.setHidden(true, 'fade');
     dispatch({ type: 'stop' });
+    clockDispatch({ type: 'stop' });
     fitAllStops();
     setFilm('opening');
     filmTimers.current.push(setTimeout(() => {
@@ -1057,6 +1082,7 @@ export function TripMapView({
   const handleMode = useCallback((mode: 'planned' | 'actual') => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     dispatch({ type: 'stop' });
+    clockDispatch({ type: 'stop' });
     setSelected(null);
     setMapMode(mode);
     fitAllStops();
@@ -1071,6 +1097,14 @@ export function TripMapView({
       days: new Set(actualStops.map((st) => st.dayNumber)).size,
     };
   }, [actualPath.meters, actualStops]);
+
+  // City playback finished (outside a video, which takes its own end): stop and pull back to the whole trip.
+  useEffect(() => {
+    if (clock.status === 'done' && !filming) {
+      clockDispatch({ type: 'stop' });
+      fitAllStops();
+    }
+  }, [clock.status, filming, fitAllStops]);
 
   // Finished: pull back to the whole trip.
   useEffect(() => {
@@ -1434,18 +1468,7 @@ export function TripMapView({
           </ShapeSource>
         )}
         {cityMode && cityActive ? (
-          <ShapeSource id="city-legs" shape={{
-            type: 'FeatureCollection',
-            features: cityLegLines.map((coords, i) => ({
-              type: 'Feature',
-              properties: {
-                // A leg is drawn once the playback reaches it, and stays.
-                shown: cityNow && (cityNow.phase.kind === 'leg' ? i <= cityNow.phase.from : cityAt(cityPlanned, clock.ms) > i) ? 1 : 0,
-                color: palette.days[i % palette.days.length],
-              },
-              geometry: { type: 'LineString', coordinates: coords },
-            })),
-          }}>
+          <ShapeSource id="city-legs" shape={cityLegsShape}>
             <LineLayer id="city-legs-line" style={{ lineColor: ['get', 'color'], lineWidth: 4, lineOpacity: ['get', 'shown'], lineEmissiveStrength: 1, lineCap: 'round', lineJoin: 'round' } as unknown as LineLayerStyle} />
           </ShapeSource>
         ) : null}

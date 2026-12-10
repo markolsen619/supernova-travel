@@ -1,7 +1,7 @@
 // __tests__/utils/cityPlayback.test.ts
 import {
   usesCityPlayback, legModeAt, legDurationMs, photoLimit, cityPhotos, openingEyebrow, arriveCard, circleCard, legCard,
-  cityPlan, phaseAt, cityAt, legLine, pointAlong, type PlaybackCity, type CityStopPhoto,
+  cityPlan, phaseAt, cityAt, legLine, pointAlong, legsShown, type PlaybackCity, type CityStopPhoto,
 } from '@/utils/cityPlayback';
 
 const c = (index: number, name: string, country: string, nights: number | null, lat: number, lng: number, placeCount = 5): PlaybackCity =>
@@ -144,5 +144,21 @@ describe('legLine / pointAlong', () => {
     const line = legLine(PRG, BUD, 'train');
     expect(pointAlong(line, 0)).toEqual(line[0]);
     expect(pointAlong(line, 1)).toEqual(line[line.length - 1]);
+  });
+});
+
+describe('legsShown (which legs are drawn)', () => {
+  const plan = cityPlan([PRG, BUD, VIE], ['train', 'train'], [[], [], []], false);
+  const legs = plan.phases.filter((p) => p.kind === 'leg');
+  it('the opening and the end show the whole route', () => {
+    expect(legsShown(plan, 10, 2)).toEqual([1, 1]);
+    expect(legsShown(plan, plan.totalMs - 1, 2)).toEqual([1, 1]);
+  });
+  it('in a city: legs already travelled', () => {
+    expect(legsShown(plan, plan.cityStarts[0] + 10, 2)).toEqual([0, 0]);
+    expect(legsShown(plan, plan.cityStarts[1] + 10, 2)).toEqual([1, 0]);
+  });
+  it('during a leg: that leg is drawn', () => {
+    expect(legsShown(plan, legs[1].at + 10, 2)).toEqual([1, 1]);
   });
 });
