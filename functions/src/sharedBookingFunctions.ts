@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { syncBookingStop } from './bookingStopFunctions';
+import { syncLegModes } from './legModeFunctions';
 import { mirrorId, mirrorPlan, shareTarget, sharedCopy, sharedTripId, tripMembers, type BookingKind, bookingWriteMatters } from './sharedBookings';
 
 const db = admin.firestore();
@@ -40,6 +41,11 @@ async function onBookingWrite(kind: BookingKind, id: string, before: Record<stri
     console.error('[bookingStop] sync failed', kind, id, err);
   }
   await syncBooking(kind, id, before, after);
+  // The trip's leg modes (city-by-city playback) follow its linked bookings — old and new trip on a move.
+  const trips = new Set([before?.tripId, after?.tripId].filter((t): t is string => typeof t === 'string' && !!t));
+  for (const t of trips) {
+    try { await syncLegModes(t); } catch (err) { console.error('[legModes] sync failed', t, err); }
+  }
 }
 
 export const onBoardingPassWrittenShare = onDocumentWritten('boarding_passes/{id}', (event) =>

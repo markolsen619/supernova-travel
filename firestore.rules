@@ -464,6 +464,19 @@ service cloud.firestore {
         allow create, update: if canWriteTrip() && docId == 'cache';
         allow delete: if false;
       }
+
+      // Each leg's travel mode for the city-by-city playback (functions/src/legModes.ts): only the
+      // modes, no booking details, readable by whoever can read the trip. Server-written only.
+      match /travel/{docId} {
+        function travelTrip() {
+          return get(/databases/$(database)/documents/trips/$(tripId));
+        }
+        allow read: if travelTrip().data.visibility == 'public'
+          || isOwner(travelTrip().data.authorUid)
+          || (travelTrip().data.visibility == 'followers' && isFollowerOf(travelTrip().data.authorUid))
+          || request.auth.uid in travelTrip().data.collaborators;
+        allow write: if false;
+      }
     }
 
     // Editorial destination catalog and its daily aggregates
