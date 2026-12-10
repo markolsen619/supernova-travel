@@ -44,7 +44,7 @@ export function travelLabel(travel: Travel, to: string): string {
   return `${BY[travel]} ${to}`;
 }
 
-export interface StopPhoto { url: string; uid: string; name: string; avatarUrl: string | null }
+export interface StopPhoto { url: string; uid: string; name: string; avatarUrl: string | null; rating?: number | null }
 
 /**
  * The photos shown at each stop during playback: the stop's journal photos (written by the organizer) and the
@@ -54,7 +54,7 @@ export function stopPhotos(
   stops: { id: string; placeId: string | null }[],
   journals: Record<string, string[]>,
   organizerUid: string,
-  reviews: { uid: string; placeId: string; photoUrls: string[]; moderationHidden?: boolean }[],
+  reviews: { uid: string; placeId: string; photoUrls: string[]; moderationHidden?: boolean; rating?: number | null }[],
   memberUids: string[],
   profiles: Record<string, { name?: string; avatarUrl?: string | null } | undefined>,
   blocked: Set<string>,
@@ -67,7 +67,7 @@ export function stopPhotos(
     if (stop.placeId) {
       for (const r of reviews) {
         if (r.placeId !== stop.placeId || r.moderationHidden || !members.has(r.uid) || blocked.has(r.uid)) continue;
-        for (const url of r.photoUrls) list.push({ url, ...who(r.uid) });
+        for (const url of r.photoUrls) list.push({ url, ...who(r.uid), rating: r.rating ?? null });
       }
     }
     if (list.length) out[stop.id] = list;

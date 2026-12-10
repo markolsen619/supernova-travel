@@ -37,13 +37,13 @@ export function useStopPhotos(a: {
       }));
       // Members' place photos: one query (≤ 10 members per `in`), then matched to the trip's places.
       const placeIds = new Set(a.stops.map((s) => s.placeId).filter((p): p is string => !!p));
-      const reviews: { uid: string; placeId: string; photoUrls: string[]; moderationHidden?: boolean }[] = [];
+      const reviews: { uid: string; placeId: string; photoUrls: string[]; moderationHidden?: boolean; rating?: number | null }[] = [];
       if (placeIds.size) {
         const snap = await getDocs(query(collection(db, 'placeReviews'), where('authorUid', 'in', a.memberUids.slice(0, 10)))).catch(() => null);
         snap?.docs.forEach((d) => {
           const r = d.data();
           if (typeof r.placeId === 'string' && placeIds.has(r.placeId) && Array.isArray(r.photoUrls) && r.photoUrls.length) {
-            reviews.push({ uid: String(r.authorUid), placeId: r.placeId, photoUrls: r.photoUrls, moderationHidden: r.moderationHidden === true });
+            reviews.push({ uid: String(r.authorUid), placeId: r.placeId, photoUrls: r.photoUrls, moderationHidden: r.moderationHidden === true, rating: typeof r.rating === 'number' ? r.rating : null });
           }
         });
       }

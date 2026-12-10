@@ -50,8 +50,8 @@ describe('stopPhotos (who took a photo at each stop)', () => {
     ], ['U1', 'U2'], profiles, new Set());
     expect(out.A).toEqual([
       { url: 'j1.jpg', uid: 'U1', name: 'Mark', avatarUrl: 'm.jpg' },
-      { url: 'k1.jpg', uid: 'U2', name: 'Kelly', avatarUrl: null },
-      { url: 'k2.jpg', uid: 'U2', name: 'Kelly', avatarUrl: null },
+      { url: 'k1.jpg', uid: 'U2', name: 'Kelly', avatarUrl: null, rating: null },
+      { url: 'k2.jpg', uid: 'U2', name: 'Kelly', avatarUrl: null, rating: null },
     ]);
     expect(out.B).toBeUndefined();
   });
