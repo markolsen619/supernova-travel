@@ -53,6 +53,12 @@ import { isLongTrip } from '@/utils/highlights';
 import { cameraAt, directFlyover, needsResync, resumePhases, segmentAt, type DirectorDay } from '@/utils/flyoverDirector';
 import type { TripBooking } from '@/utils/bookingDays';
 import { useStopPhotos } from '@/hooks/useStopPhotos';
+import { useLegModes } from '@/hooks/useLegModes';
+import { CityPlaybackCard, LEG_ICONS } from '@/components/trip/CityPlaybackCard';
+import { arriveCard, circleCard, cityAt, cityPlan, legCard, legLine as cityLegLine, openingEyebrow as cityEyebrow, phaseAt, photoLimit, pointAlong, usesCityPlayback } from '@/utils/cityPlayback';
+import { CLOCK_IDLE, cityCamera, cityClock } from '@/utils/cityClock';
+import { photosPerCity, playbackCities } from '@/utils/cityPlaybackInput';
+import { COUNTRY_INFO } from '@/constants/countryInfo';
 import { Avatar } from '@/components/ui/Avatar';
 import { flyoverReducer, dayDurationMs, initialFlyover, isFlyoverActive, stopEyebrow, FILM_OPENING_MS, FILM_END_MS, DEFAULT_TIMING, type FlyoverTiming } from '@/utils/flyover';
 import { TypeIconBubble } from '@/components/ui/TypeIconBubble';
@@ -180,7 +186,12 @@ interface TripMapViewProps {
   dayCities?: Record<string, string | null>;
   /** Open straight on the trip video sheet (the past-trip finish screen's "Make the video"). */
   startWithVideo?: boolean;
+  /** The trip's cities in route order (destination + additionalDestinations): two or more play city by city. */
+  cities?: { name: string; countryCode?: string | null; nights?: number | null; lat?: number | null; lng?: number | null }[];
 }
+
+const NO_CITIES: NonNullable<TripMapViewProps['cities']> = [];
+const countryName = (code: string | null) => (code ? COUNTRY_INFO[code.toUpperCase()]?.name ?? code : '');
 
 export function TripMapView({
   tripId,
@@ -206,6 +217,7 @@ export function TripMapView({
   tripStartDate = null,
   dayCities = {},
   startWithVideo = false,
+  cities: cityDests = NO_CITIES,
 }: TripMapViewProps) {
   // Always-dark immersive screen (Architecture Rule 3) — the trip map is
   // atmosphere, not app chrome, so this hardcodes DarkColors rather than
@@ -336,6 +348,9 @@ export function TripMapView({
 
   // The flyover and the trip video's state (declared here: highlights depend on whether either runs).
   const [flyover, dispatch] = useReducer(flyoverReducer, initialFlyover);
+  // City-by-city playback's clock (spec 2026-12-09-city-by-city-playback-design.md; utils/cityClock).
+  const [clock, clockDispatch] = useReducer(cityClock, CLOCK_IDLE);
+  const cityActive = clock.status === 'playing' || clock.status === 'paused';
   const flyoverRef = useRef(flyover);
   flyoverRef.current = flyover;
   // Playing or paused only — a finished flyover hands the map back.
@@ -421,7 +436,7 @@ export function TripMapView({
   // this only runs the clock and moves the camera.
   // Sent only when it changes — a new object every flyover tick re-applied the whole config each second.
   // Daylight always on the trip map: switching to day only for a flyover flashed night→day→night.
-  const basemapConfig_ = useMemo(() => basemapConfig('day', flying), [flying]);
+  const basemapConfig_ = useMemo(() => basemapConfig('day', flying || cityActive), [flying, cityActive]);
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -436,6 +451,14 @@ export function TripMapView({
   // Where each stop sits on its day's line — the reducer rests the head on each.
   const stopFractions = useMemo(() => flightPaths.map((d) => d.path.stopFractions), [flightPaths]);
 
+  // City-by-city playback: a trip with two or more cities plays city by city instead of stop by stop.
+  const playCities = useMemo(
+    () => playbackCities(cityDests, days, tripStops.map((st) => ({ dayId: st.dayId, lat: st.lat, lng: st.lng })), countryName),
+    [cityDests, days, tripStops],
+  );
+  const cityMode = usesCityPlayback(playCities.length) && !actualMode;
+  const legModesDoc = useLegModes(tripId, cityMode);
+
   // Members' photos at each stop, loaded once a playback starts — or the trip video's sheet opens, so the film
   // can be timed around them (utils/playback stopPhotos).
   const photosByStop = useStopPhotos({
@@ -443,7 +466,7 @@ export function TripMapView({
     stops: tripStops.map((st) => ({ id: st.activity.id, dayId: st.dayId, placeId: st.activity.placeId || null })),
     memberUids: memberUids ?? [],
     organizerUid: organizerUid ?? null,
-    enabled: flying || film !== 'idle',
+    enabled: flying || cityActive || film !== 'idle',
   });
   // The director plans each flown day as a few seamless camera shots (utils/flyoverDirector, tested).
   const directorDays = useMemo<DirectorDay[]>(() => flightPaths.map((d) => {
@@ -460,6 +483,68 @@ export function TripMapView({
     };
   }), [flightPaths, days, dayCities, photosByStop]);
   const directorPlan = useMemo(() => directFlyover(directorDays, { long: longTrip, film: filming }), [directorDays, longTrip, filming]);
+
+  // City-by-city plan: each city's best photos (video: only on trips you're on, like filmPhotos), then timed phases.
+  const cityPhotosPlanned = useMemo(() => photosPerCity(
+    playCities, days,
+    tripStops.map((st) => ({ id: st.activity.id, dayId: st.dayId, placeId: st.activity.placeId || null, name: st.activity.placeName || st.activity.title, order: st.activity.order ?? 0 })),
+    filming && !canEdit ? {} : photosByStop,
+    photoLimit(filming, playCities.length),
+  ), [playCities, days, tripStops, photosByStop, filming, canEdit]);
+  const cityPlanned = useMemo(() => cityPlan(playCities, legModesDoc, cityPhotosPlanned, filming), [playCities, legModesDoc, cityPhotosPlanned, filming]);
+  const cityLegLines = useMemo(
+    () => playCities.slice(1).map((to, i) => {
+      const leg = cityPlanned.phases.find((p) => p.kind === 'leg' && p.from === i);
+      return cityLegLine(playCities[i], to, leg && leg.kind === 'leg' ? leg.mode : 'car');
+    }),
+    [playCities, cityPlanned],
+  );
+  const cityNow = cityMode ? phaseAt(cityPlanned, clock.ms) : null;
+  const playing = flying || cityActive;
+  const cityCardText = !cityNow ? '' : (() => {
+    const ph = cityNow.phase;
+    if (ph.kind === 'opening') return cityEyebrow(playCities, days.length);
+    if (ph.kind === 'arrive' || ph.kind === 'photo') return arriveCard(playCities[ph.city], ph.city === playCities.length - 1);
+    if (ph.kind === 'circle') return circleCard(playCities[ph.city]);
+    if (ph.kind === 'leg') return legCard(ph.mode, playCities[ph.to], ph.km);
+    return '';
+  })();
+
+  // The city clock: ~30 ticks a second, capped like the flyover's so a busy frame can't skip a city.
+  useEffect(() => {
+    if (clock.status !== 'playing') return;
+    let frame = 0;
+    let last = Date.now();
+    const loop = () => {
+      const now = Date.now();
+      if (now - last >= 33) {
+        clockDispatch({ type: 'tick', dt: Math.min(100, now - last), totalMs: cityPlanned.totalMs });
+        last = now;
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [clock.status, cityPlanned.totalMs]);
+
+  // The camera follows the plan: a short linear move every 250 ms to where cityCamera (a pure function of time) says
+  // it should be a beat from now — so a pause or a pill tap never makes it jump.
+  const lastCitySend = useRef(0);
+  useEffect(() => {
+    if (!cityMode || clock.status !== 'playing') return;
+    const now = Date.now();
+    if (now - lastCitySend.current < 250) return;
+    lastCitySend.current = now;
+    const cam = cityCamera(cityPlanned, playCities, cityLegLines, clock.ms + 250);
+    cameraRef.current?.setCamera({ centerCoordinate: cam.center, zoomLevel: cam.zoom, pitch: cam.pitch, heading: cam.bearing, animationDuration: 250, animationMode: 'linearTo' });
+  }, [cityMode, clock.status, clock.ms, cityPlanned, playCities, cityLegLines, cameraRef]);
+
+  // Each city's prints (and the next city's) load as it arrives, so none pops in half-drawn.
+  const arrivingCity = cityActive && cityNow?.phase.kind === 'arrive' ? cityNow.phase.city : -1;
+  useEffect(() => {
+    if (arrivingCity < 0) return;
+    [...(cityPhotosPlanned[arrivingCity] ?? []), ...(cityPhotosPlanned[arrivingCity + 1] ?? [])].forEach((ph) => { Image.prefetch(ph.url).catch(() => false); });
+  }, [arrivingCity, cityPhotosPlanned]);
 
   // Photos in the video only on trips you're on (owner, 2026-10-25): a video leaves Supernova, and someone
   // else's photos shouldn't go with it.
@@ -554,8 +639,10 @@ export function TripMapView({
           ['<', ['get', 'flightIndex'], flyover.dayIndex],
           ['all', ['==', ['get', 'flightIndex'], flyover.dayIndex], ['<', ['get', 'legIdx'], curLeg]]]
       : true;
+    // City-by-city playback draws its own city-to-city legs; the day routes stay mounted (the satellite layer is placed
+    // under them) but invisible.
     const opacity = (full: number, faded: number) =>
-      ['case', ['get', 'faded'], faded, flying ? ['case', shown, full, 0] : full];
+      (cityActive ? 0 : ['case', ['get', 'faded'], faded, flying ? ['case', shown, full, 0] : full]);
     const base = { lineColor: ['get', 'color'], lineEmissiveStrength: 1, lineOcclusionOpacity: 0.6 };
     return {
       casing: { ...base, lineWidth: 9, lineOpacity: opacity(0.22, 0.06), lineBlur: 4, lineCap: 'round', lineJoin: 'round' },
@@ -577,7 +664,7 @@ export function TripMapView({
     // Built from composed expressions the Mapbox types can't follow; each
     // is a valid style-spec expression (checked on device).
     } as unknown as Record<'casing' | 'road' | 'rail' | 'ferry' | 'flightShadow' | 'flight', LineLayerStyle>;
-  }, [flying, flyover.dayIndex, curLeg]);
+  }, [flying, flyover.dayIndex, curLeg, cityActive]);
 
   // Only the leg under the drawing head is trimmed, so each one draws itself
   // in turn (lineTrimOffset hides [t, 1]; needs lineMetrics on the source).
@@ -766,12 +853,17 @@ export function TripMapView({
     }
     setSelected(null);
     setPickerOpen(false);
+    if (cityMode) {
+      clockDispatch(clock.status === 'playing' ? { type: 'pause' } : { type: 'play' });
+      return;
+    }
     dispatch(flyover.status === 'playing' ? { type: 'pause' } : { type: 'play', timing: tickTimingRef.current });
-  }, [reduceMotion, fitAllStops, flyover.status]);
+  }, [reduceMotion, fitAllStops, flyover.status, cityMode, clock.status]);
 
   const handleStopFlyover = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     dispatch({ type: 'stop' });
+    clockDispatch({ type: 'stop' });
     fitAllStops();
   }, [fitAllStops]);
 
@@ -782,7 +874,7 @@ export function TripMapView({
     if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || !ScreenRecorder) return false;
     try { return ScreenRecorder.isAvailable(); } catch { return false; }
   }, []);
-  const canRecord = recorderAvailable && canFly && placedStopCount >= 2;
+  const canRecord = recorderAvailable && (canFly || cityMode) && placedStopCount >= 2;
   const rootRef = useRef<View>(null);
   // Android draws this view over every captured map frame (spec 2026-10-25-android-trip-video-design.md).
   const overlayRef = useRef<View>(null);
@@ -798,6 +890,7 @@ export function TripMapView({
     clearFilmTimers();
     StatusBar.setHidden(false, 'fade');
     dispatch({ type: 'stop' });
+    clockDispatch({ type: 'stop' });
     setFilm('idle');
     fitAllStops();
   }, [fitAllStops]);
@@ -825,6 +918,10 @@ export function TripMapView({
     setFilm('confirm');
   }, [startWithVideo, canRecord]);
 
+  // The video starts whichever playback this trip uses (read through a ref: it fires from a timer).
+  const startPlaybackRef = useRef(() => {});
+  startPlaybackRef.current = () => (cityMode ? clockDispatch({ type: 'play' }) : dispatch({ type: 'play', timing: tickTimingRef.current }));
+
   const recordVideo = useCallback(async () => {
     if (!ScreenRecorder) return;
     // Close the sheet first, so its slide-out isn't in the video.
@@ -833,7 +930,9 @@ export function TripMapView({
     await new Promise((r) => setTimeout(r, 400));
     if (!mountedRef.current || filmRef.current !== 'starting') return;
     // The video's photos load before recording, so none pops in half-drawn (≤ 4 s; a slow one just shows late).
-    const urls = [...filmPhotos].map((id) => photosByStop[id]?.[0]?.url).filter((u): u is string => !!u);
+    const urls = cityMode
+      ? cityPhotosPlanned.flat().map((ph) => ph.url)
+      : [...filmPhotos].map((id) => photosByStop[id]?.[0]?.url).filter((u): u is string => !!u);
     if (urls.length) {
       await Promise.race([Promise.all(urls.map((u) => Image.prefetch(u).catch(() => false))), new Promise((r) => setTimeout(r, 4000))]);
       if (!mountedRef.current || filmRef.current !== 'starting') return;
@@ -867,7 +966,7 @@ export function TripMapView({
         return;
       }
       filmTimers.current.push(setTimeout(() => {
-        dispatch({ type: 'play', timing: tickTimingRef.current });
+        startPlaybackRef.current();
         setFilm('flying');
       }, FILM_OPENING_MS));
       return;
@@ -897,14 +996,14 @@ export function TripMapView({
     fitAllStops();
     setFilm('opening');
     filmTimers.current.push(setTimeout(() => {
-      dispatch({ type: 'play', timing: tickTimingRef.current });
+      startPlaybackRef.current();
       setFilm('flying');
     }, FILM_OPENING_MS));
-  }, [fitAllStops, filmPhotos, photosByStop, finishFilm]);
+  }, [fitAllStops, filmPhotos, photosByStop, finishFilm, cityMode, cityPhotosPlanned]);
 
   // The flyover finished: end card, then the file, then the share sheet.
   useEffect(() => {
-    if (film !== 'flying' || flyover.status !== 'done') return;
+    if (film !== 'flying' || (cityMode ? clock.status !== 'done' : flyover.status !== 'done')) return;
     setFilm('end');
     filmTimers.current.push(setTimeout(async () => {
       setFilm('saving');
@@ -926,7 +1025,7 @@ export function TripMapView({
         ScreenRecorder?.discard(uri);
       }
     }, FILM_END_MS));
-  }, [film, flyover.status, finishFilm]);
+  }, [film, flyover.status, finishFilm, cityMode, clock.status]);
 
   // Leaving the screen or the app mid-recording stops it (a leaked capture keeps iOS's red recording indicator on).
   // A ref, so this subscribes once: re-subscribing on every handler change would run the cleanup (and cancel the
@@ -944,6 +1043,11 @@ export function TripMapView({
     if (dayId === 'trip') return 'Whole trip';
     return `Day ${dayNumber ?? i + 1}`;
   };
+
+  const handleJumpCity = useCallback((i: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    clockDispatch({ type: 'seek', ms: cityPlanned.cityStarts[i] ?? 0 });
+  }, [cityPlanned]);
 
   const handleJumpDay = useCallback((dayIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1329,6 +1433,33 @@ export function TripMapView({
             />
           </ShapeSource>
         )}
+        {cityMode && cityActive ? (
+          <ShapeSource id="city-legs" shape={{
+            type: 'FeatureCollection',
+            features: cityLegLines.map((coords, i) => ({
+              type: 'Feature',
+              properties: {
+                // A leg is drawn once the playback reaches it, and stays.
+                shown: cityNow && (cityNow.phase.kind === 'leg' ? i <= cityNow.phase.from : cityAt(cityPlanned, clock.ms) > i) ? 1 : 0,
+                color: palette.days[i % palette.days.length],
+              },
+              geometry: { type: 'LineString', coordinates: coords },
+            })),
+          }}>
+            <LineLayer id="city-legs-line" style={{ lineColor: ['get', 'color'], lineWidth: 4, lineOpacity: ['get', 'shown'], lineEmissiveStrength: 1, lineCap: 'round', lineJoin: 'round' } as unknown as LineLayerStyle} />
+          </ShapeSource>
+        ) : null}
+        {cityMode && cityActive && cityNow?.phase.kind === 'leg' ? (() => {
+          const ph = cityNow.phase;
+          const LegIcon = LEG_ICONS[ph.mode];
+          return (
+            <MarkerView coordinate={pointAlong(cityLegLines[ph.from] ?? [], cityNow.t)} allowOverlap>
+              <View style={[styles.legIcon, { backgroundColor: palette.days[ph.from % palette.days.length] }]}>
+                <LegIcon size={18} color="#0B0A12" weight="fill" />
+              </View>
+            </MarkerView>
+          );
+        })() : null}
         {/* Satellite: imagery placed just below our route lines — so after them in this tree: on a fresh map a
             layer placed against one that doesn't exist yet reloaded the style in a loop (blank map). With no
             routes there's nothing to sit under, so it goes in plainly. */}
@@ -1406,7 +1537,7 @@ export function TripMapView({
           </MarkerView>
         ))}
 
-        {(flying ? markerStops(MARKER_MIN_ZOOM, shownStops, flyDay?.stops[0]?.dayId ?? null) : visibleMarkers).filter(reached).map((stop) => {
+        {(cityActive ? [] : flying ? markerStops(MARKER_MIN_ZOOM, shownStops, flyDay?.stops[0]?.dayId ?? null) : visibleMarkers).filter(reached).map((stop) => {
           const { Icon, color } = activityIcon(stop.activity.type);
           const Wrap = flying ? SpringIn : View;
           // The stop being shown grows and pops in again each time it's reached.
@@ -1519,7 +1650,7 @@ export function TripMapView({
         </View>
       ) : null}
 
-      {actualMode && !flying && !selected ? (
+      {actualMode && !playing && !selected ? (
         <View style={[styles.flyCard, { backgroundColor: colors.background.elevated, bottom: insets.bottom + Spacing['4'] }]}>
           <Text style={[styles.flyEyebrow, { color: colors.text.secondary }]}>YOUR TRIP</Text>
           {actualTotals.stops > 0 ? (
@@ -1598,7 +1729,7 @@ export function TripMapView({
       )}
 
       {/* Selected stop card — one of OUR OWN pins */}
-      {selected && !flying && (
+      {selected && !playing && (
         <View
           style={[
             styles.selectedCard,
@@ -1698,6 +1829,44 @@ export function TripMapView({
           already came back with no match this session (informational only —
           re-pressing "Locate all" would just silently fail again, which is
           what previously made this banner feel stuck). */}
+      {cityMode && cityActive && !filming ? (
+        <>
+          {cityNow ? <CityPlaybackCard phase={cityNow.phase} card={cityCardText} bottom={insets.bottom + Spacing['4'] + 76} /> : null}
+          <View style={[styles.flyCard, { backgroundColor: colors.background.elevated, bottom: insets.bottom + Spacing['4'] }]}>
+            <View style={styles.flyControls}>
+              <TouchableOpacity
+                onPress={handlePlay}
+                style={[styles.flyBtn, { backgroundColor: colors.brand.purple }]}
+                accessibilityLabel={clock.status === 'playing' ? 'Pause playback' : 'Play playback'}
+              >
+                {clock.status === 'playing'
+                  ? <Pause size={18} color="#ffffff" weight="fill" />
+                  : <Play size={18} color="#ffffff" weight="fill" />}
+              </TouchableOpacity>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChips}>
+                {playCities.map((c, i) => {
+                  const active = i === cityAt(cityPlanned, clock.ms);
+                  const color = palette.days[i % palette.days.length];
+                  return (
+                    <TouchableOpacity
+                      key={`${c.name}-${i}`}
+                      onPress={() => handleJumpCity(i)}
+                      style={[styles.dayChip, { borderColor: color }, active && { backgroundColor: color }]}
+                      accessibilityLabel={`Jump to ${c.name}`}
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.dayChipText, { color: active ? '#0B0A12' : colors.text.primary }]}>{c.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity onPress={handleStopFlyover} style={styles.flyClose} accessibilityLabel="End playback">
+                <X size={18} color={colors.text.secondary} weight="bold" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </>
+      ) : null}
       {flying && flyDay ? (
         <View style={[styles.flyCard, { backgroundColor: colors.background.elevated, bottom: insets.bottom + Spacing['4'] }]}>
           <SpringIn key={flyStop?.activity.id ?? 'none'}>
@@ -1776,7 +1945,7 @@ export function TripMapView({
         </View>
       ) : null}
 
-      {pendingUngrounded.length > 0 && canEdit && !flying && !actualMode && (
+      {pendingUngrounded.length > 0 && canEdit && !playing && !actualMode && (
         <View
           style={[styles.ungroundedPanel, { backgroundColor: colors.background.elevated, bottom: insets.bottom + Spacing['4'] }]}
         >
@@ -1797,7 +1966,7 @@ export function TripMapView({
           </TouchableOpacity>
         </View>
       )}
-      {pendingUngrounded.length === 0 && failedUngrounded > 0 && canEdit && !flying && !actualMode && (
+      {pendingUngrounded.length === 0 && failedUngrounded > 0 && canEdit && !playing && !actualMode && (
         <View
           style={[styles.ungroundedPanel, { backgroundColor: colors.background.elevated, bottom: insets.bottom + Spacing['4'] }]}
         >
@@ -1815,10 +1984,10 @@ export function TripMapView({
           <FilmOverlay
             ref={overlayRef}
             phase={film === 'opening' ? 'opening' : film === 'flying' ? 'flying' : 'end'}
-            eyebrow={openingEyebrow(tripStartDate, tripEndDate, days.length)}
+            eyebrow={cityMode ? cityEyebrow(playCities, days.length) : openingEyebrow(tripStartDate, tripEndDate, days.length)}
             title={tripTitle}
-            caption={filmCaption}
-            photo={filmPhoto}
+            caption={cityMode ? cityCardText || null : filmCaption}
+            photo={cityMode ? (cityNow?.phase.kind === 'photo' ? { uri: cityNow.phase.photo.url, place: cityNow.phase.photo.place } : null) : filmPhoto}
           />
           {/* A tap anywhere stops the recording; nothing is saved. */}
           <Pressable style={StyleSheet.absoluteFill} onPress={cancelFilm} accessibilityLabel="Stop recording" />
@@ -1949,6 +2118,7 @@ const styles = StyleSheet.create({
   flyBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   flyClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dayChips: { gap: Spacing['2'], alignItems: 'center' },
+  legIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#F5F3F9' },
   dayChip: { minHeight: 32, paddingHorizontal: Spacing['3'], borderRadius: 16, borderWidth: 1.5, justifyContent: 'center' },
   dayChipText: { fontSize: FontSize.sm, fontWeight: FontWeight.semiBold },
   palettePicker: {

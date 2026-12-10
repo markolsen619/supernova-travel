@@ -742,6 +742,11 @@ export default function TripDetailScreen() {
     () => Object.fromEntries((trip?.days ?? []).map((d, i) => [d.id, destinationNames[dayDestinationIndices[i]] ?? null])),
     [trip, destinationNames, dayDestinationIndices],
   );
+  // The trip's cities in route order, for the city-by-city playback (two or more cities).
+  const tripCityList = useMemo(
+    () => (trip ? [trip.destination, ...(trip.additionalDestinations ?? [])].filter(Boolean) : []),
+    [trip],
+  );
 
   // Booking hand-off for the tapped stop. A hotel gets its own nights (not
   // the whole trip's, which booked multi-city travelers into their first
@@ -1306,6 +1311,7 @@ export default function TripDetailScreen() {
           tripEndDate={trip.endDate ? trip.endDate.toDate() : null}
           tripStartDate={trip.startDate ? trip.startDate.toDate() : null}
           dayCities={dayCities}
+          cities={tripCityList}
           startWithVideo={video === '1'}
           bookings={tripBookings}
           memberUids={memberUids}
