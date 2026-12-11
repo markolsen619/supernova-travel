@@ -62,7 +62,8 @@ describe('renderTripPreview', () => {
   it('the generic page shows no trip details', () => {
     const html = renderTripPreview(null, []);
     expect(html).toContain('Supernova');
-    expect(html).not.toContain('og:image');
+    // Only the generic star card — never a trip's cover or anything else about it.
+    expect(html.match(/og:image" content="([^"]+)"/g)).toEqual(['og:image" content="https://supernova-a2125.web.app/share-card.png"']);
     expect(html).toContain('href="https://apps.apple.com/app/id6810490710"');
     expect(html).toContain('href="supernova://"');
   });
@@ -140,9 +141,18 @@ describe('preview pages carry the app icon', () => {
       expect(html).toContain('<link rel="icon" type="image/png" href="/favicon.png">');
     }
   });
-  it('a trip without a cover uses the star as its preview image', () => {
+  // A wide branded card, not the 180 px icon: iOS drew the icon small inside a white tile in the share sheet
+  // (owner, 2026-12-10).
+  const CARD = 'https://supernova-a2125.web.app/share-card.png';
+  it('a trip without a cover uses the star card as its preview image', () => {
     const html = renderTripPreview({ id: 't1', title: 'T', coverImageUrl: null, placeLabel: 'Lisbon', days: 2, authorName: 'A' }, []);
-    expect(html).toContain('<meta property="og:image" content="https://supernova-a2125.web.app/apple-touch-icon.png">');
+    expect(html).toContain(`<meta property="og:image" content="${CARD}">`);
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+  });
+  it('the generic trip page (private, followers-only, hidden) carries the star card too', () => {
+    const html = renderTripPreview(null, [], 't1');
+    expect(html).toContain(`<meta property="og:image" content="${CARD}">`);
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
 });
 
@@ -188,7 +198,7 @@ describe('renderPostPreview', () => {
     expect(html).not.toContain('<b>');
   });
   it('falls back to the star image when the post has no usable photo', () => {
-    expect(renderPostPreview({ ...post, imageUrl: null })).toContain('content="https://supernova-a2125.web.app/apple-touch-icon.png"');
+    expect(renderPostPreview({ ...post, imageUrl: null })).toContain('content="https://supernova-a2125.web.app/share-card.png"');
   });
   it('the generic page shows nothing about the post', () => {
     const html = renderPostPreview(null, 'p1');

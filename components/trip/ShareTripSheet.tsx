@@ -223,6 +223,10 @@ export function ShareTripSheet({ visible, trip, onClose }: ShareTripSheetProps) 
         )}
 
         <Text style={[styles.sectionEyebrow, { color: colors.text.tertiary }]}>SEND IN SUPERNOVA</Text>
+        {/* Messages need a mutual follow — say so, or someone missing from the list looks like a bug (owner, 2026-12-10). */}
+        {!loadingRecipients && recipients.length > 0 ? (
+          <Text style={[styles.sectionHint, { color: colors.text.tertiary }]}>People you follow who follow you back</Text>
+        ) : null}
 
         {loadingRecipients ? (
           <View style={styles.loading}>
@@ -379,6 +383,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   linkText: { fontSize: FontSize.md, fontWeight: FontWeight.medium },
+  sectionHint: { fontSize: 13, marginTop: -4, marginBottom: Spacing['2'] },
   sectionEyebrow: {
     fontSize: 11,
     fontWeight: FontWeight.medium,

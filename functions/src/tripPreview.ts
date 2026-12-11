@@ -10,7 +10,10 @@
 
 const APP_STORE_URL = 'https://apps.apple.com/app/id6810490710';
 /** The star, served from Hosting. Link previews and share sheets draw it (they showed a blank text glyph without it). */
-const ICON_URL = 'https://supernova-a2125.web.app/apple-touch-icon.png';
+/** The link-preview image when there's no photo: a wide star card (hosting/share-card.png). The 180 px touch icon drew
+ * small inside a white tile in iOS share sheets (owner, 2026-12-10). */
+const CARD_URL = 'https://supernova-a2125.web.app/share-card.png';
+const CARD_META = `<meta property="og:image" content="${CARD_URL}">\n<meta name="twitter:card" content="summary_large_image">`;
 const MAX_STOPS = 5;
 
 export interface PreviewTrip {
@@ -132,7 +135,8 @@ export function renderTripPreview(trip: PreviewTrip | null, stops: string[], gen
       `<title>${title}</title>
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="Itineraries, maps and travel friends in one app.">
-<meta property="og:site_name" content="Supernova">`,
+<meta property="og:site_name" content="Supernova">
+${CARD_META}`,
       `<h1>Plan your next trip with Supernova</h1>
 <p class="lede">This trip opens in the app.</p>
 <a class="cta" href="${openHref}">Open in Supernova</a>
@@ -152,7 +156,7 @@ export function renderTripPreview(trip: PreviewTrip | null, stops: string[], gen
 <meta property="og:description" content="${description}">
 <meta property="og:site_name" content="Supernova">
 <meta property="og:type" content="website">
-${cover ? `<meta property="og:image" content="${cover}">\n<meta name="twitter:card" content="summary_large_image">` : `<meta property="og:image" content="${ICON_URL}">\n<meta name="twitter:card" content="summary">`}`,
+${cover ? `<meta property="og:image" content="${cover}">\n<meta name="twitter:card" content="summary_large_image">` : CARD_META}`,
     `${cover ? `<img class="cover" src="${cover}" alt="">` : ''}
 ${cover && trip.coverCredit ? `<p class="credit">Photo: ${escapeHtml(trip.coverCredit)}</p>` : ''}
 <p class="eyebrow">${eyebrow}</p>
@@ -230,7 +234,7 @@ export function renderPostPreview(post: PreviewPost | null, genericPostId?: stri
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="Itineraries, maps and travel friends in one app.">
 <meta property="og:site_name" content="Supernova">
-<meta property="og:image" content="${ICON_URL}">`,
+${CARD_META}`,
       `<h1>Plan your next trip with Supernova</h1>
 <p class="lede">This post opens in the app.</p>
 <a class="cta" href="${openHref}">Open in Supernova</a>
@@ -248,7 +252,7 @@ export function renderPostPreview(post: PreviewPost | null, genericPostId?: stri
 <meta property="og:description" content="${caption || 'A travel moment on Supernova'}">
 <meta property="og:site_name" content="Supernova">
 <meta property="og:type" content="website">
-<meta property="og:image" content="${image ?? ICON_URL}">
+<meta property="og:image" content="${image ?? CARD_URL}">
 <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
     `${image ? `<img class="cover" src="${image}" alt="">` : ''}
 ${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}
