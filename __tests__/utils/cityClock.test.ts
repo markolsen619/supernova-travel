@@ -91,3 +91,15 @@ describe('cityCamera continuity across phases (final review I4)', () => {
     near(cityCamera(plan, cities, lines, arrive2.at - 1), cityCamera(plan, cities, lines, arrive2.at));
   });
 });
+
+describe('the first dive goes straight to the first city (owner, 2026-12-11)', () => {
+  it('the camera is over the first city before it zooms in', () => {
+    const arrive = plan.phases.find((p) => p.kind === 'arrive')!;
+    const early = cityCamera(plan, cities, lines, arrive.at + arrive.ms * 0.4);
+    // Already (nearly) centred on Prague…
+    expect(Math.abs(early.center[0] - cities[0].lng)).toBeLessThan(0.15);
+    expect(Math.abs(early.center[1] - cities[0].lat)).toBeLessThan(0.15);
+    // …while still pulled back: no close-up over a point between the overview's centre and Prague.
+    expect(early.zoom).toBeLessThan(8);
+  });
+});

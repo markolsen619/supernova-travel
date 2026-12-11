@@ -955,12 +955,14 @@ export function TripMapView({
     setFilmError(null);
     await new Promise((r) => setTimeout(r, 400));
     if (!mountedRef.current || filmRef.current !== 'starting') return;
-    // The video's photos load before recording, so none pops in half-drawn (≤ 4 s; a slow one just shows late).
+    // The video's photos load into expo-image's disk cache (what FilmOverlay draws from) before recording, so prints
+    // appear on cue. A city video shows each city's first photos at the film's limit. Up to 8 s; one that's still
+    // loading just skips its print (FilmOverlay shows a print only once it has drawn).
     const urls = cityMode
-      ? cityPhotosPlanned.flat().map((ph) => ph.url)
+      ? cityPhotosPlanned.flatMap((ps) => ps.slice(0, photoLimit(true, playCities.length))).map((ph) => ph.url)
       : [...filmPhotos].map((id) => photosByStop[id]?.[0]?.url).filter((u): u is string => !!u);
     if (urls.length) {
-      await Promise.race([Promise.all(urls.map((u) => Image.prefetch(u).catch(() => false))), new Promise((r) => setTimeout(r, 4000))]);
+      await Promise.race([ExpoImage.prefetch(urls, 'disk').catch(() => false), new Promise((r) => setTimeout(r, 8000))]);
       if (!mountedRef.current || filmRef.current !== 'starting') return;
     }
     if (Platform.OS === 'android') {
@@ -1027,7 +1029,7 @@ export function TripMapView({
       startPlaybackRef.current();
       setFilm('flying');
     }, FILM_OPENING_MS));
-  }, [fitAllStops, filmPhotos, photosByStop, finishFilm, cityMode, cityPhotosPlanned]);
+  }, [fitAllStops, filmPhotos, photosByStop, finishFilm, cityMode, cityPhotosPlanned, playCities.length]);
 
   // The flyover finished: end card, then the file, then the share sheet.
   useEffect(() => {

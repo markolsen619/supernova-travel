@@ -1,4 +1,5 @@
-import React, { forwardRef, useEffect, useRef } from 'react';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontWeight } from '@/constants/typography';
@@ -23,10 +24,13 @@ export const FilmOverlay = forwardRef<View, FilmOverlayProps>(function FilmOverl
   const captionFade = useRef(new Animated.Value(0)).current;
   const photoPop = useRef(new Animated.Value(0)).current;
 
+  // A print pops in once its own photo has drawn — never the previous photo held over, never an empty grey frame
+  // (owner, 2026-12-11: in recorded videos the last print lingered and later ones were grey boxes).
+  const [loadedUri, setLoadedUri] = useState<string | null>(null);
   useEffect(() => {
     photoPop.setValue(0);
-    if (photo) Animated.spring(photoPop, { toValue: 1, ...SPRING }).start();
-  }, [photo?.uri, photoPop]); // eslint-disable-line react-hooks/exhaustive-deps -- once per photo, not per render
+    if (photo && loadedUri === photo.uri) Animated.spring(photoPop, { toValue: 1, ...SPRING }).start();
+  }, [photo?.uri, loadedUri, photoPop]); // eslint-disable-line react-hooks/exhaustive-deps -- once per photo, not per render
 
   useEffect(() => {
     fade.setValue(0);
@@ -65,7 +69,17 @@ export const FilmOverlay = forwardRef<View, FilmOverlayProps>(function FilmOverl
             transform: [{ rotate: '-3deg' }, { scale: photoPop.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
           }]}
         >
-          <Image source={{ uri: photo.uri }} style={styles.photo} resizeMode="cover" />
+          {/* expo-image: decoded at the frame's size from the disk cache, so a run of full-size photos can't exhaust
+              memory while the screen is being recorded. Keyed per photo so the old one never shows under a new uri. */}
+          <ExpoImage
+            key={photo.uri}
+            source={{ uri: photo.uri }}
+            style={styles.photo}
+            contentFit="cover"
+            cachePolicy="disk"
+            transition={0}
+            onLoad={() => setLoadedUri(photo.uri)}
+          />
           <Text style={styles.photoPlace} numberOfLines={1}>{photo.place}</Text>
         </Animated.View>
       ) : null}

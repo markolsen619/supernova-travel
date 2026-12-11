@@ -67,8 +67,14 @@ export function cityCamera(plan: CityPlan, cities: PlaybackCity[], legLines: [nu
       const prevLeg = plan.phases.find((p) => p.kind === 'leg' && p.to === phase.city);
       const from = prevLeg ? { center: [cities[phase.city].lng, cities[phase.city].lat] as [number, number], zoom: 8, pitch: 30, bearing: 0 } : overview;
       const to = over(phase.city, 0);
-      const e = ease(t);
-      return { center: [lerp(from.center[0], to.center[0], e), lerp(from.center[1], to.center[1], e)], zoom: lerp(from.zoom, to.zoom, e), pitch: lerp(from.pitch, to.pitch, e), bearing: 0 };
+      // Slide over the city first, then dive: zooming while still moving made the first dive look like it landed on a
+      // random spot between the overview's centre and the city before sweeping across (owner, 2026-12-11).
+      const move = ease(Math.min(1, t / 0.35));
+      const dive = ease(Math.max(0, (t - 0.3) / 0.7));
+      return {
+        center: [lerp(from.center[0], to.center[0], move), lerp(from.center[1], to.center[1], move)],
+        zoom: lerp(from.zoom, to.zoom, dive), pitch: lerp(from.pitch, to.pitch, dive), bearing: 0,
+      };
     }
     case 'photo':
     case 'circle': {
