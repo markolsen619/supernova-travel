@@ -1,4 +1,4 @@
-import { isPrivateAccount, profileAccess, followButtonState, publicAllowed, newPostVisibility, canSeePost } from '@/utils/privacy';
+import { isPrivateAccount, profileAccess, followButtonState, publicAllowed, newPostVisibility, canSeePost, profileTripsEmpty } from '@/utils/privacy';
 
 describe('isPrivateAccount', () => {
   it('reads settings.privacy, defaulting to public', () => {
@@ -53,5 +53,27 @@ describe('canSeePost', () => {
     expect(canSeePost('followers', { isAuthor: true, follows: false })).toBe(true);
     expect(canSeePost('public', { isAuthor: false, follows: false })).toBe(true);
     expect(canSeePost(undefined, { isAuthor: false, follows: false })).toBe(true); // posts from before visibility
+  });
+});
+
+describe('profileTripsEmpty (someone else’s profile with no trips to show — owner, 2026-12-10)', () => {
+  it('not following a public account: invite to follow', () => {
+    expect(profileTripsEmpty({ followState: 'follow', firstName: 'Mark' })).toEqual({
+      title: 'Follow Mark to see their trips', description: 'Trips shared with followers show up here once you follow.', action: 'follow',
+    });
+  });
+  it('a private account: request to follow', () => {
+    expect(profileTripsEmpty({ followState: 'request', firstName: 'Mark' })?.action).toBe('request');
+  });
+  it('request already sent: no action, says it is waiting', () => {
+    expect(profileTripsEmpty({ followState: 'requested', firstName: 'Mark' })).toMatchObject({ action: null, title: 'Request sent' });
+  });
+  it('following, and nothing shared: no trips yet', () => {
+    expect(profileTripsEmpty({ followState: 'following', firstName: 'Mark' })).toEqual({
+      title: 'No trips yet', description: 'Trips Mark shares will show up here.', action: null,
+    });
+  });
+  it('no first name: falls back to "them"', () => {
+    expect(profileTripsEmpty({ followState: 'follow', firstName: null }).title).toBe('Follow to see their trips');
   });
 });

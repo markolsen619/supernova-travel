@@ -16,9 +16,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { MapPin, Bag, ArrowLeft, UserCircle, ChatCircleDots, DotsThree, Prohibit, LockSimple } from 'phosphor-react-native';
+import { MapPin, Bag, ArrowLeft, UserCircle, ChatCircleDots, DotsThree, Prohibit, LockSimple, Suitcase } from 'phosphor-react-native';
 import { useFollowRequest } from '@/hooks/useFollowRequests';
-import { isPrivateAccount, profileAccess, followButtonState } from '@/utils/privacy';
+import { isPrivateAccount, profileAccess, followButtonState, profileTripsEmpty } from '@/utils/privacy';
 import * as Haptics from 'expo-haptics';
 
 import { useTheme } from '@/hooks/useTheme';
@@ -54,7 +54,7 @@ export default function UserProfileScreen() {
 
   const { profile, isLoading, isFollowing, isOwnProfile } = usePublicProfile(uid ?? null);
   const { follow, unfollow } = useFollow(uid ?? '');
-  const { data: trips = [] } = useProfileTrips(uid ?? null, { isOwnProfile, viewerFollows: isFollowing });
+  const { data: trips = [], isLoading: tripsLoading } = useProfileTrips(uid ?? null, { isOwnProfile, viewerFollows: isFollowing });
   const { data: isFriend = false } = useIsFriend(uid ?? null);
   const createThread = useCreateDmThread();
 
@@ -438,7 +438,24 @@ export default function UserProfileScreen() {
         {/* Tab content */}
         {activeProfileTab === 'Posts' && <PostsGrid uid={uid ?? ''} viewerFollows={isFollowing} />}
         {activeProfileTab === 'Trips' && (
-          <TripsGrid trips={publicTrips} onTripPress={handleTripPress} authorProfiles={authorProfiles} />
+          !isOwnProfile && followState !== 'self' && !tripsLoading && publicTrips.length === 0 ? (() => {
+            // Nothing they can see: say why, and offer the follow that would show followers-only trips.
+            const empty = profileTripsEmpty({ followState, firstName: profile.fullName?.split(' ')[0] ?? null });
+            return (
+              <EmptyState
+                icon={Suitcase}
+                title={empty.title}
+                description={empty.description}
+                actionLabel={empty.action === 'follow' ? 'Follow' : empty.action === 'request' ? 'Request to follow' : undefined}
+                onAction={empty.action === 'follow' ? handleFollow : empty.action === 'request' ? handleRequest : undefined}
+                actionHaptic={empty.action === 'request' ? 'none' : undefined}
+                size="sm"
+                style={{ marginTop: Spacing['6'] }}
+              />
+            );
+          })() : (
+            <TripsGrid trips={publicTrips} onTripPress={handleTripPress} authorProfiles={authorProfiles} />
+          )
         )}
         {activeProfileTab === 'Saved' && <SavedGrid uid={uid ?? ''} />}
         </>

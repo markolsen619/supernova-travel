@@ -36,3 +36,22 @@ export function canSeePost(visibility: string | undefined, a: { isAuthor: boolea
   if (visibility === undefined || visibility === 'public') return true;
   return visibility === 'followers' && (a.isAuthor || a.follows);
 }
+
+/**
+ * What someone else's profile says when it has no trips to show them (owner, 2026-12-10: a friend saw only empty space
+ * and couldn't tell why). Not following: invite to follow (or request, on a private account) — followers-only trips
+ * appear once they do. Following: nothing has been shared yet.
+ */
+export function profileTripsEmpty(a: { followState: Exclude<FollowButtonState, 'self'>; firstName: string | null }): { title: string; description: string; action: 'follow' | 'request' | null } {
+  const who = a.firstName?.trim() || null;
+  switch (a.followState) {
+    case 'following':
+      return { title: 'No trips yet', description: `Trips ${who ?? 'they'} share${who ? 's' : ''} will show up here.`, action: null };
+    case 'requested':
+      return { title: 'Request sent', description: `${who ?? 'They'}'ll see your request. Their trips show up here once they accept.`, action: null };
+    case 'request':
+      return { title: `Follow ${who ? `${who} ` : ''}to see their trips`, description: 'This account is private. Send a request to follow.', action: 'request' };
+    case 'follow':
+      return { title: `Follow ${who ? `${who} ` : ''}to see their trips`, description: 'Trips shared with followers show up here once you follow.', action: 'follow' };
+  }
+}
