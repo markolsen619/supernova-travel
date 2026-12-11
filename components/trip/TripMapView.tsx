@@ -192,6 +192,8 @@ interface TripMapViewProps {
 }
 
 const NO_CITIES: NonNullable<TripMapViewProps['cities']> = [];
+/** Longer than this, a day-route leg is a move between cities — drawn as a city leg on multi-city trips. */
+const CITY_HOP_METERS = 25_000;
 const countryName = (code: string | null) => (code ? COUNTRY_INFO[code.toUpperCase()]?.name ?? code : '');
 
 export function TripMapView({
@@ -362,12 +364,18 @@ export function TripMapView({
   const [filmError, setFilmError] = useState<string | null>(null);
   const filming = film === 'opening' || film === 'flying' || film === 'end' || film === 'saving';
 
-  // Planned | Actual — offered once there's something actual to show.
+  // Plan | As travelled — offered once at least two stops are marked visited.
   const [mapMode, setMapMode] = useState<'planned' | 'actual'>('planned');
-  const showModeSwitch = actualViewAvailable({
-    status: tripStatus, endDate: tripEndDate, anyVisited: grounded.some((g) => g.visited), now: new Date(),
-  });
+  const showModeSwitch = actualViewAvailable({ visitedCount: grounded.filter((g) => g.visited).length });
   const actualMode = showModeSwitch && mapMode === 'actual';
+
+  // City-by-city playback: a trip with two or more cities plays city by city instead of stop by stop.
+  const playCities = useMemo(
+    () => playbackCities(cityDests, days, tripStops.map((st) => ({ dayId: st.dayId, lat: st.lat, lng: st.lng })), countryName),
+    [cityDests, days, tripStops],
+  );
+  const cityMode = usesCityPlayback(playCities.length) && !actualMode;
+  const legModesDoc = useLegModes(tripId, cityMode);
 
   // One film for every trip length (flyover director, 2026-11-11): `isLongTrip` only caps features at 3 a day
   // (utils/flyoverDirector); the separate city-by-city highlights player is gone.
@@ -416,7 +424,9 @@ export function TripMapView({
     // A whole-trip playback draws its city-to-city route; day paths of one stop draw nothing.
     ...(!actualMode && wholePath ? flightPaths : dayPaths).map((d, i) => ({ path: d.path, color: d.color, flightIndex: actualMode ? -1 : i, faded: actualMode })),
     ...(actualMode ? [{ path: actualPath, color: palette.actual, flightIndex: 0, faded: false }] : []),
-  ]), [dayPaths, actualMode, actualPath, palette.actual, wholePath, flightPaths]);
+  // A multi-city trip draws its city-to-city legs itself, by how they travelled (city-legs below): its day routes keep
+  // only the hops within a city, so a move day doesn't draw a second, straight line between two cities.
+  ], cityMode ? { skipLegsOverMeters: CITY_HOP_METERS } : {}), [dayPaths, actualMode, actualPath, palette.actual, wholePath, flightPaths, cityMode]);
 
   // Markers are native views — only worth their cost close in. Tracked as a
   // boolean flipped at the threshold, not the live zoom, so a pinch doesn't
@@ -452,13 +462,6 @@ export function TripMapView({
   // Where each stop sits on its day's line — the reducer rests the head on each.
   const stopFractions = useMemo(() => flightPaths.map((d) => d.path.stopFractions), [flightPaths]);
 
-  // City-by-city playback: a trip with two or more cities plays city by city instead of stop by stop.
-  const playCities = useMemo(
-    () => playbackCities(cityDests, days, tripStops.map((st) => ({ dayId: st.dayId, lat: st.lat, lng: st.lng })), countryName),
-    [cityDests, days, tripStops],
-  );
-  const cityMode = usesCityPlayback(playCities.length) && !actualMode;
-  const legModesDoc = useLegModes(tripId, cityMode);
 
   // Members' photos at each stop, loaded once a playback starts — or the trip video's sheet opens, so the film
   // can be timed around them (utils/playback stopPhotos).
@@ -511,7 +514,7 @@ export function TripMapView({
   const cityNow = cityMode ? phaseAt(cityPlanned, clock.ms) : null;
   // Which legs are drawn — the whole route in the opening and the end, else those travelled. The GeoJSON is rebuilt
   // only when that changes, not on every clock tick.
-  const shownKey = cityMode && cityActive ? legsShown(cityPlanned, clock.ms, cityLegLines.length).join('') : '';
+  const shownKey = !cityMode ? '' : cityActive ? legsShown(cityPlanned, clock.ms, cityLegLines.length).join('') : '1'.repeat(cityLegLines.length);
   const cityLegsShape = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
     features: cityLegLines.map((coords, i) => ({
@@ -1467,7 +1470,7 @@ export function TripMapView({
             />
           </ShapeSource>
         )}
-        {cityMode && cityActive ? (
+        {cityMode ? (
           <ShapeSource id="city-legs" shape={cityLegsShape}>
             <LineLayer id="city-legs-line" style={{ lineColor: ['get', 'color'], lineWidth: 4, lineOpacity: ['get', 'shown'], lineEmissiveStrength: 1, lineCap: 'round', lineJoin: 'round' } as unknown as LineLayerStyle} />
           </ShapeSource>
@@ -1665,7 +1668,7 @@ export function TripMapView({
                 accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.modeText, { color: active ? colors.text.inverse : colors.text.secondary }]}>
-                  {mode === 'planned' ? 'Planned' : 'Actual'}
+                  {mode === 'planned' ? 'Plan' : 'As travelled'}
                 </Text>
               </TouchableOpacity>
             );

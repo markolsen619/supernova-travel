@@ -206,15 +206,15 @@ describe('actualStopOrder', () => {
 });
 
 describe('actualViewAvailable', () => {
-  const now = new Date(2026, 9, 1);
-  it('appears once the trip is over or anything was visited', () => {
-    expect(actualViewAvailable({ status: 'completed', endDate: null, anyVisited: false, now })).toBe(true);
-    expect(actualViewAvailable({ status: 'planning', endDate: new Date(2026, 8, 20), anyVisited: false, now })).toBe(true);
-    expect(actualViewAvailable({ status: 'active', endDate: new Date(2026, 9, 5), anyVisited: true, now })).toBe(true);
+  // The "As travelled" view draws the visited stops in order — offered only once there are two to draw (owner,
+  // 2026-12-10: the switch on an ended trip with nothing ticked showed an empty map and confused people).
+  it('appears once two or more stops are visited', () => {
+    expect(actualViewAvailable({ visitedCount: 2 })).toBe(true);
+    expect(actualViewAvailable({ visitedCount: 12 })).toBe(true);
   });
-
-  it('stays hidden for a future trip with nothing visited', () => {
-    expect(actualViewAvailable({ status: 'planning', endDate: new Date(2026, 9, 20), anyVisited: false, now })).toBe(false);
+  it('stays hidden with fewer than two visited stops, even on an ended trip', () => {
+    expect(actualViewAvailable({ visitedCount: 0 })).toBe(false);
+    expect(actualViewAvailable({ visitedCount: 1 })).toBe(false);
   });
 });
 

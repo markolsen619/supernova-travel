@@ -272,9 +272,10 @@ export function actualStopOrder<T extends { visited: boolean; visitedAt: { toMil
 }
 
 /** Planned | Actual appears once there's something actual to show. */
-export function actualViewAvailable(input: { status: TripStatus; endDate: Date | null; anyVisited: boolean; now: Date }): boolean {
-  if (input.status === 'completed' || input.anyVisited) return true;
-  return !!input.endDate && input.endDate.getTime() < input.now.getTime();
+export function actualViewAvailable(input: { visitedCount: number }): boolean {
+  // "As travelled" draws the visited stops in order: worth offering only once there are two to draw. Shown for any
+  // ended trip, it was an empty map with a "mark stops visited" note, which read as broken (owner, 2026-12-10).
+  return input.visitedCount >= 2;
 }
 
 /**

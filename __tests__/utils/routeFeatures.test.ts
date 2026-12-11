@@ -34,4 +34,9 @@ describe('routeFeatures', () => {
   it('skips paths with no legs', () => {
     expect(routeFeatures([{ path: buildPath([lisbon], {}), color: '#fff', flightIndex: 0, faded: false }]).features).toEqual([]);
   });
+
+  it('can leave out the long hops between cities (a multi-city trip draws those as its own legs)', () => {
+    const fc = routeFeatures([{ path, color: '#fff', flightIndex: 0, faded: false }], { skipLegsOverMeters: 25_000 });
+    expect(fc.features.map((f) => f.properties?.travel)).toEqual(['walk']);
+  });
 });
