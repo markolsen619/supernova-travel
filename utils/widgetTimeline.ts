@@ -50,8 +50,11 @@ export function widgetView(input: WidgetInput, nowMs: number): WidgetView {
     if (left.length > 0) {
       return { kind: 'trip', eyebrow, title: left[0].title, detail: left[0].time, second: left[1] ? `Then ${left[1].title}` : day.weather, url, imageKey: null };
     }
+    // Nothing left today (done, or a loose day on a hand-built trip): the trip's own photo and title, like the
+    // countdown, never a near-empty card (owner, 2026-12-10). Tomorrow's first stop underneath when there is one.
     const tomorrow = t.days[i + 1]?.stops[0];
-    return { kind: 'trip', eyebrow, title: tomorrow ? `Tomorrow: ${tomorrow.title}` : 'Done for today', detail: tomorrow?.time ?? null, second: day.weather, url, imageKey: null };
+    const next = tomorrow ? `Tomorrow: ${tomorrow.title}${tomorrow.time ? ` · ${tomorrow.time}` : ''}` : null;
+    return { kind: 'trip', eyebrow, title: t.title, detail: next, second: day.weather, url, imageKey: t.coverKey };
   }
   if (t && t.start && t.start > today) {
     const n = daysBetween(today, t.start);
@@ -94,4 +97,12 @@ export function entryAt(entries: { at: number; view: WidgetView }[], nowMs: numb
   let current = entries[0];
   for (const e of entries) if (e.at <= nowMs) current = e;
   return current.view;
+}
+
+/** The cover the Android widget draws for a photo layout: only a key-less https URL — a keyed Places `…?key=` URL is a
+ * billed request on every draw (CLAUDE.md, cover refresh). Null = the dark card. */
+export function widgetPhotoUrl(view: WidgetView, coverUrl: string | null): string | null {
+  if (!view.imageKey || !coverUrl) return null;
+  if (!/^https:\/\//.test(coverUrl) || /[?&]key=/.test(coverUrl)) return null;
+  return coverUrl;
 }

@@ -1,4 +1,4 @@
-import { widgetView, widgetTimeline, widgetFlightPass, entryAt, type WidgetInput } from '@/utils/widgetTimeline';
+import { widgetView, widgetTimeline, widgetFlightPass, entryAt, widgetPhotoUrl, type WidgetInput } from '@/utils/widgetTimeline';
 
 // Local wall-clock times (the widget runs on the phone's clock). Setting process.env.TZ inside a Jest test file has no
 // effect, so build local instants instead: '2026-11-20T08:00:00Z' here means 08:00 on the machine's clock.
@@ -22,8 +22,17 @@ describe('widgetView', () => {
     expect(widgetView(base, at('2026-11-20T08:00:00Z'))).toMatchObject({ kind: 'trip', eyebrow: 'DAY 3 · PRAGUE', title: 'Prague Castle', detail: '10:00', second: 'Then Lunch at Lokál' });
     expect(widgetView(base, at('2026-11-20T11:00:00Z'))).toMatchObject({ title: 'Lunch at Lokál', detail: null, second: 'Then Charles Bridge' });
   });
-  it("today's stops done: tomorrow's first", () => {
-    expect(widgetView(base, at('2026-11-20T19:00:00Z'))).toMatchObject({ kind: 'trip', title: 'Tomorrow: Train to Budapest', detail: '09:19' });
+  it("today's stops done: the trip's photo and title, with tomorrow's first stop (owner, 2026-12-10)", () => {
+    expect(widgetView(base, at('2026-11-20T19:00:00Z'))).toMatchObject({
+      kind: 'trip', eyebrow: 'DAY 3 · PRAGUE', title: 'Prague, Budapest & more', detail: 'Tomorrow: Train to Budapest · 09:19', imageKey: 'cover-t1',
+    });
+  });
+  it('a trip day with nothing planned, and nothing tomorrow: the photo and title only', () => {
+    const quiet: WidgetInput = { ...base, trip: { ...trip, days: [{ date: '2026-11-20', city: 'Prague', weather: null, stops: [] }] } };
+    expect(widgetView(quiet, at('2026-11-20T12:00:00Z'))).toMatchObject({ kind: 'trip', title: 'Prague, Budapest & more', detail: null, imageKey: 'cover-t1' });
+  });
+  it('a trip day with a stop still ahead keeps the stop (no photo)', () => {
+    expect(widgetView(base, at('2026-11-20T08:00:00Z')).imageKey).toBeNull();
   });
   it('flight within 6 h wins, until an hour after departure (review focus 4)', () => {
     const flight = { id: 'p1', flightNumber: 'KL1357', route: 'AMS → PRG', departMs: at('2026-11-20T15:10:00Z'), departLocal: '16:10', gate: 'D8', status: null };
@@ -95,5 +104,18 @@ describe('final review fixes', () => {
     const flight = { id: 'p1', flightNumber: 'KL1', route: 'AMS → PRG', departMs: at('2026-11-21T01:00:00Z'), departLocal: '01:00', gate: null, status: null };
     expect(widgetView({ ...base, flight }, at('2026-11-20T20:00:00Z')).eyebrow).toBe('FLIGHT TOMORROW · AMS → PRG');
     expect(widgetView({ ...base, flight }, at('2026-11-21T00:30:00Z')).eyebrow).toBe('FLIGHT TODAY · AMS → PRG');
+  });
+});
+
+describe('widgetPhotoUrl (Android draws the cover from its URL)', () => {
+  const view = { kind: 'countdown' as const, eyebrow: '6 DAYS', title: 'T', detail: null, second: null, url: 'supernova://trip/t1', imageKey: 'cover-t1' };
+  it('a photo layout with a key-less https cover', () => {
+    expect(widgetPhotoUrl(view, 'https://lh3.googleusercontent.com/p/abc')).toBe('https://lh3.googleusercontent.com/p/abc');
+  });
+  it('no photo for a layout without one, no cover, or a keyed Places URL (never draw a billed URL)', () => {
+    expect(widgetPhotoUrl({ ...view, imageKey: null }, 'https://x.test/a.jpg')).toBeNull();
+    expect(widgetPhotoUrl(view, null)).toBeNull();
+    expect(widgetPhotoUrl(view, 'https://places.googleapis.com/v1/places/x/photos/y/media?key=AIza123')).toBeNull();
+    expect(widgetPhotoUrl(view, 'http://insecure.test/a.jpg')).toBeNull();
   });
 });

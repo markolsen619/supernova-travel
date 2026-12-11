@@ -10,6 +10,8 @@ module.exports = (config) => ({
   bundleIdentifier: '.widget',
   deploymentTarget: '17.0',
   frameworks: ['SwiftUI', 'WidgetKit'],
+  // The star in the corner of the photo layouts (an asset-catalog image named SupernovaStar).
+  images: { SupernovaStar: '../../assets/widget/star.png' },
   entitlements: {
     'com.apple.security.application-groups': config.ios.entitlements['com.apple.security.application-groups'],
   },

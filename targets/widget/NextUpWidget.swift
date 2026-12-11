@@ -50,6 +50,10 @@ struct NextUpView: View {
       if family != .systemSmall, let s = v.second { Text(s).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    // The star in the corner of the photo layouts (owner, 2026-12-10), like a brand mark on a print.
+    .overlay(alignment: .topTrailing) {
+      if image != nil { Image("SupernovaStar").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true) }
+    }
     .widgetURL(URL(string: v.url))
     .containerBackground(for: .widget) {
       ZStack {
