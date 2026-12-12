@@ -265,3 +265,25 @@ describe('importNotice', () => {
     expect(importNotice('Hotel Sacher', { ...base, stale: true })).toBeNull();
   });
 });
+
+import { batchNotice } from '../../functions/src/emailImport';
+
+describe('batchNotice (final review I1)', () => {
+  const base = { update: {}, filled: [], changed: [], suggested: [], cancelled: false, stale: false };
+  const changed = (from: string, to: string) => ({ ...base, changed: [{ field: 'departureLocalTime', from, to }] });
+  it('a reminder for both legs that changes nothing: no push', () => {
+    expect(batchNotice([], [{ title: 'Train to Vienna', result: base }, { title: 'Train to Prague', result: base }], null, false)).toBeNull();
+  });
+  it('both legs changed: says they changed, never "Added"', () => {
+    expect(batchNotice([], [{ title: 'Train to Vienna', result: changed('09:19', '09:49') }, { title: 'Train to Prague', result: changed('17:02', '17:32') }], null, false))
+      .toEqual({ title: 'Updated 2 bookings', body: 'Train to Vienna · Train to Prague' });
+  });
+  it('one leg changed among several: that leg\'s own notice', () => {
+    expect(batchNotice([], [{ title: 'Train to Vienna', result: changed('09:19', '09:49') }, { title: 'Train to Prague', result: base }], null, false))
+      .toEqual({ title: 'Train to Vienna changed', body: 'Departure 09:19 → 09:49' });
+  });
+  it('new bookings: the usual "Added" copy, counting only the new ones', () => {
+    expect(batchNotice([{ title: 'Hotel Sacher' }, { title: 'Lokál' }], [{ title: 'Train to Vienna', result: base }], 'Christmas Markets', false))
+      .toEqual({ title: 'Added 2 bookings to your wallet', body: 'Christmas Markets' });
+  });
+});

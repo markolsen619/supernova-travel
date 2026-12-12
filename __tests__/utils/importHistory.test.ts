@@ -13,7 +13,7 @@ describe('importedLine', () => {
 
 describe('undoPatch', () => {
   it('undo restores only that change and marks it undone', () => {
-    const b = { importHistory: [entry(), entry({ changes: [{ field: 'seat', from: null, to: '12A' }] })] };
+    const b = { seat: '12A', departureLocalTime: '09:49', importHistory: [entry(), entry({ changes: [{ field: 'seat', from: null, to: '12A' }] })] };
     const p = undoPatch(b, 1)!;
     expect(p.seat).toBeNull(); // was blank → delete
     expect(p.departureLocalTime).toBeUndefined();
@@ -52,5 +52,32 @@ describe('changeLine', () => {
   it('reads like the notice', () => {
     expect(changeLine({ field: 'departureLocalTime', from: '09:19', to: '09:49' })).toBe('Departure 09:19 → 09:49');
     expect(changeLine({ field: 'seat', from: null, to: '12A' })).toBe('Added seat 12A');
+  });
+});
+
+describe('undoPatch after later changes (final review, raised M7)', () => {
+  it('undoing an older change never overwrites a value that changed since', () => {
+    const b = {
+      departureLocalTime: '12:00',
+      importHistory: [
+        { atMs: 2, sentAtMs: 2, source: 'email' as const, changes: [{ field: 'departureLocalTime', from: '11:00', to: '12:00' }] },
+        { atMs: 1, sentAtMs: 1, source: 'email' as const, changes: [{ field: 'departureLocalTime', from: '10:00', to: '11:00' }, { field: 'seat', from: null, to: '4B' }] },
+      ],
+      seat: '4B',
+    };
+    const p = undoPatch(b, 1)!;
+    expect(p.departureLocalTime).toBeUndefined(); // now 12:00, not this entry's 11:00 — left alone
+    expect(p.seat).toBeNull(); // still this entry's value — undone
+  });
+  it('an undone field is remembered as the person\'s own choice, so the next email suggests instead of re-applying', () => {
+    const b = { seat: '4B', importHistory: [{ atMs: 1, sentAtMs: 1, source: 'email' as const, changes: [{ field: 'seat', from: '2A', to: '4B' }] }], userEdited: ['gate'] };
+    expect(undoPatch(b, 0)!.userEdited).toEqual(['gate', 'seat']);
+  });
+});
+
+describe('editedFields with instants (final review I3)', () => {
+  it('the same departure written differently is not an edit', () => {
+    expect(editedFields({ departureTime: '2026-11-17T15:10:00+01:00', seat: '' }, { departureTime: '2026-11-17T14:10:00.000Z', seat: '12A' }, ['departureTime', 'seat']))
+      .toEqual(['seat']);
   });
 });

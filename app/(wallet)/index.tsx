@@ -27,7 +27,7 @@ import { Spacing, BorderRadius } from '@/constants/spacing';
 import { useWalletAllowance } from '@/hooks/useWalletAllowance';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { DuplicateReview } from '@/components/wallet/DuplicateReview';
-import { duplicatePairs, type DupPair } from '@/utils/bookingDuplicates';
+import { duplicatePairs, mergeOrder, type DupPair } from '@/utils/bookingDuplicates';
 import { mergeBookings } from '@/services/bookingMerge';
 
 type Segment = 'all' | 'flights' | 'reservations' | 'loyalty' | 'trips';
@@ -152,10 +152,9 @@ export default function WalletHubScreen() {
     const a = list.find((x) => (x as { id: string }).id === pair.a);
     const b = list.find((x) => (x as { id: string }).id === pair.b);
     if (!a || !b) return;
-    const filled = (o: object) => Object.values(o).filter((v) => v !== undefined && v !== null && v !== '').length;
-    const [keep, drop] = filled(b) > filled(a) ? [pair.b, pair.a] : [pair.a, pair.b];
+    const { keepId, dropId } = mergeOrder(a as { id: string }, b as { id: string });
     try {
-      await mergeBookings(pair.kind, keep, drop);
+      await mergeBookings(pair.kind, keepId, dropId);
       queryClient.invalidateQueries({ queryKey: [pair.kind === 'boarding_pass' ? 'boardingPasses' : 'reservations'] });
       queryClient.invalidateQueries({ queryKey: ['tripBookings'] });
     } catch {

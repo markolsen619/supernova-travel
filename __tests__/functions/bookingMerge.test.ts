@@ -169,3 +169,46 @@ describe('pickKeeper', () => {
     expect(pickKeeper({}, { seat: '1' })).toBe('b');
   });
 });
+
+// ── Final review fixes (2026-12-12) ─────────────────────────────────────────
+import { planImport } from '../../functions/src/bookingMerge';
+
+describe('final review fixes', () => {
+  const o = { source: 'email' as const, emailKind: 'reminder' as const, sentAtMs: 2000, nowMs: 3000 };
+  it('I3: the same instant written differently is not a change', () => {
+    const r = mergeWrite('boarding_passes', { flightNumber: 'KL1', departureTime: '2026-11-17T14:10:00.000Z' }, { departureTime: '2026-11-17T15:10:00+01:00' }, o);
+    expect(r.changed).toEqual([]);
+    expect(r.update.departureTime).toBeUndefined();
+  });
+  it('I4: an emailed boarding pass fills its barcode', () => {
+    const r = mergeWrite('boarding_passes', { flightNumber: 'KL1' }, { barcode: 'M1OLSEN/MARK', barcodeFormat: 'pdf417' }, o);
+    expect(r.filled.map((f) => f.field)).toEqual(['barcode', 'barcodeFormat']);
+  });
+  it('I5: two travellers on one booking — the ticket goes to the matching seat', () => {
+    const wallet: Saved[] = [
+      res('mark', { type: 'activity', transitMode: 'train', title: 'RJ', checkIn: '2026-11-21', confirmationCode: 'RJ8821', seat: '12A' }),
+      res('kelly', { type: 'activity', transitMode: 'train', title: 'RJ', checkIn: '2026-11-21', confirmationCode: 'RJ8821', seat: '12B' }),
+    ];
+    expect(matchBooking({ collection: 'reservations', data: { type: 'activity', transitMode: 'train', title: 'RJ', checkIn: '2026-11-21', confirmationCode: 'RJ8821', seat: '12B' } }, wallet, new Set()))
+      .toEqual({ kind: 'sure', id: 'kelly' });
+  });
+  it('I2: a new booking is stamped with its email time', () => {
+    const plan = planImport([{ collection: 'reservations', data: { type: 'hotel', title: 'Sacher', checkIn: '2026-11-24' }, emailKind: 'confirmation' }], [], { sentAtMs: 2000, nowMs: 3000 });
+    expect(plan.creates[0].data.lastImportSentAtMs).toBe(2000);
+  });
+  it('raised M11: a "cancellation" for a booking we do not have is still kept — saved as cancelled, never lost', () => {
+    const plan = planImport([{ collection: 'reservations', data: { type: 'hotel', title: 'Sacher', checkIn: '2026-11-24' }, emailKind: 'cancellation' }], [], { sentAtMs: 2000, nowMs: 3000 });
+    expect(plan.creates).toHaveLength(1);
+    expect(plan.creates[0].data.cancelledByImport).toEqual({ sentAtMs: 2000 });
+  });
+  it('planImport: sure → update, probably → create marked, new → create', () => {
+    const wallet: Saved[] = [res('h1', { type: 'hotel', title: 'Hotel Sacher', checkIn: '2026-11-24', confirmationCode: 'SAC1234' })];
+    const plan = planImport([
+      { collection: 'reservations', data: { type: 'hotel', title: 'Hotel Sacher', checkIn: '2026-11-24', confirmationCode: 'SAC1234', address: 'Philharmoniker Str. 4' }, emailKind: 'reminder' },
+      { collection: 'reservations', data: { type: 'restaurant', title: 'Lokál', checkIn: '2026-11-20' }, emailKind: 'confirmation' },
+    ], wallet, { sentAtMs: 2000, nowMs: 3000 });
+    expect(plan.updates.map((u) => [u.id, u.index])).toEqual([['h1', 0]]);
+    expect(plan.updates[0].result.filled.map((f) => f.field)).toEqual(['address']);
+    expect(plan.creates.map((c) => [c.index, c.probably])).toEqual([[1, false]]);
+  });
+});

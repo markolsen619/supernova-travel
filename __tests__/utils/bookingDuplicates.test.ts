@@ -30,3 +30,12 @@ describe('duplicatePairs', () => {
     expect(duplicatePairs([], [t('a', 'Mark Olsen'), t('b', 'Kelly Dibernar')], new Set())).toEqual([]);
   });
 });
+
+import { mergeOrder } from '@/utils/bookingDuplicates';
+
+describe('mergeOrder (final review, raised M9)', () => {
+  it('keeps the booking with more filled in, whichever screen asks', () => {
+    expect(mergeOrder({ id: 'a', seat: '1A', address: 'x', code: '' }, { id: 'b', seat: '1A' })).toEqual({ keepId: 'a', dropId: 'b' });
+    expect(mergeOrder({ id: 'a' }, { id: 'b', seat: '1A' })).toEqual({ keepId: 'b', dropId: 'a' });
+  });
+});

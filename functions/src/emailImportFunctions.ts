@@ -6,8 +6,8 @@ import { GoogleGenerativeAI, type GenerationConfig } from '@google/generative-ai
 import { GEMINI_MODEL, thinkingFor } from './agentModel';
 import {
   IMPORT_DOMAIN, IMPORT_LOG_KEEP, MAX_BOOKINGS_PER_EMAIL, bookingsFromParse, importIdFor, dailyKey, emailPushCopy, gmailConfirmation, gmailConfirmationLink,
-  importGate, looksLikeBooking, newToken, signatureValid, tokenFromAddress, trimImportLog, type ImportStatus, importNotice } from './emailImport';
-import { matchBooking, mergeWrite, type Saved, type MergeResult } from './bookingMerge';
+  importGate, looksLikeBooking, newToken, signatureValid, tokenFromAddress, trimImportLog, type ImportStatus, importNotice, batchNotice } from './emailImport';
+import { planImport, type Saved, type MergeResult } from './bookingMerge';
 import { buildExtractionPrompt } from './parseTravelConfirmation';
 import { loyaltyFromParse, loyaltyPushCopy, mixedPushCopy, loyaltyWrite, looksLikeLoyalty, matchLoyalty, MAX_LOYALTY_PER_EMAIL } from './loyaltyImport';
 import { matchOne } from './bookingMatchFunctions';
@@ -153,59 +153,61 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
     const statements = loyaltyFromParse(parsed);
     if (docs.length === 0 && statements.length === 0) { await log(uid, importId, 'unreadable', subject); res.status(200).send(''); return; }
 
-    // One batch: either everything from this email is saved, or none of it is.
-    const batch = db.batch();
-    // Smart import (bookingMerge.ts): a booking already in the wallet is updated by the trust rules, never duplicated.
-    const wallet: Saved[] = [];
-    for (const col of ['boarding_passes', 'reservations'] as const) {
-      if (!docs.some((d) => d.collection === col)) continue;
-      (await db.collection(col).where('ownerUid', '==', uid).get()).docs
-        .forEach((s) => wallet.push({ id: s.id, collection: col, data: s.data() }));
-    }
-    const used = new Set<string>();
+    // Smart import (bookingMerge.ts), one transaction per person: the wallet is read, matched and written while holding
+    // users/{uid}/private/importLock, so two emails about the same booking can't both act on the old state (final review
+    // I6). Either everything from this email is saved, or none of it is.
     const nowMs = Date.now();
-    const updates: { ref: FirebaseFirestore.DocumentReference; d: typeof docs[number]; result: MergeResult }[] = [];
-    const refs: { ref: FirebaseFirestore.DocumentReference; d: typeof docs[number]; probably: boolean }[] = [];
-    for (const d of docs) {
-      const m = matchBooking({ collection: d.collection, data: d.data }, wallet, used);
-      if (m.kind === 'sure') {
-        used.add(m.id);
-        const saved = wallet.find((w) => w.id === m.id)!;
-        const result = mergeWrite(d.collection, saved.data, d.data, { source: 'email', emailKind: d.emailKind, sentAtMs, nowMs });
-        const ref = db.doc(`${d.collection}/${m.id}`);
-        if (Object.keys(result.update).length) batch.update(ref, result.update);
-        updates.push({ ref, d: { ...d, title: String(saved.data.title || saved.data.flightNumber || d.title) }, result });
-        continue;
+    const lockRef = db.doc(`users/${uid}/private/importLock`);
+    type Doc = typeof docs[number];
+    let updates: { ref: FirebaseFirestore.DocumentReference; d: Doc; result: MergeResult }[] = [];
+    let refs: { ref: FirebaseFirestore.DocumentReference; d: Doc; probably: boolean }[] = [];
+    let loyalty: { id: string; title: string; push: { title: string; body: string } }[] = [];
+    await db.runTransaction(async (tx) => {
+      updates = []; refs = []; loyalty = [];
+      // Reads first (a transaction's rule), the lock among them.
+      await tx.get(lockRef);
+      const wallet: Saved[] = [];
+      for (const col of ['boarding_passes', 'reservations'] as const) {
+        if (!docs.some((d) => d.collection === col)) continue;
+        (await tx.get(db.collection(col).where('ownerUid', '==', uid))).docs
+          .forEach((snap) => wallet.push({ id: snap.id, collection: col, data: snap.data() }));
       }
-      // A cancellation for a booking we don't have adds nothing (trust rule 5: imports never invent or delete).
-      if (d.emailKind === 'cancellation') continue;
-      const ref = db.collection(d.collection).doc();
-      batch.set(ref, m.kind === 'probably' ? { ...d.data, possibleDuplicateOf: m.id } : d.data);
-      if (m.kind === 'probably') used.add(m.id);
-      refs.push({ ref, d, probably: m.kind === 'probably' });
-    }
-    const loyalty: { id: string; title: string; push: { title: string; body: string } }[] = [];
-    if (statements.length) {
-      const programs = (await db.collection('loyalty_programs').where('ownerUid', '==', uid).get()).docs;
-      const rows = programs.map((d) => ({ id: d.id, ...(d.data() as { programName?: string; memberNumber?: string; balanceAsOf?: string }) }));
-      for (const u of statements) {
-        const matchId = matchLoyalty(u, rows);
-        const existing = matchId ? rows.find((r) => r.id === matchId)! : null;
-        const write = loyaltyWrite(u, existing, ctx);
-        if (!write) continue; // an older statement than the balance on file
-        const ref = write.create ? db.collection('loyalty_programs').doc() : db.doc(`loyalty_programs/${matchId}`);
-        if (write.create) batch.set(ref, write.data); else batch.update(ref, write.data);
-        const push = loyaltyPushCopy(u);
-        loyalty.push({ id: ref.id, title: push.body, push });
+      const programs = statements.length ? (await tx.get(db.collection('loyalty_programs').where('ownerUid', '==', uid))).docs : [];
+
+      const plan = planImport(docs, wallet, { sentAtMs, nowMs });
+      for (const u of plan.updates) {
+        const ref = db.doc(`${u.collection}/${u.id}`);
+        if (Object.keys(u.result.update).length) tx.update(ref, u.result.update);
+        const saved = wallet.find((w) => w.id === u.id)!;
+        const d = docs[u.index];
+        updates.push({ ref, d: { ...d, title: String(saved.data.title || saved.data.flightNumber || d.title) }, result: u.result });
       }
-    }
+      for (const c of plan.creates) {
+        const ref = db.collection(c.collection).doc();
+        tx.set(ref, c.data);
+        refs.push({ ref, d: docs[c.index], probably: c.probably });
+      }
+      if (statements.length) {
+        const rows = programs.map((d) => ({ id: d.id, ...(d.data() as { programName?: string; memberNumber?: string; balanceAsOf?: string }) }));
+        for (const u of statements) {
+          const matchId = matchLoyalty(u, rows);
+          const existing = matchId ? rows.find((r) => r.id === matchId)! : null;
+          const write = loyaltyWrite(u, existing, ctx);
+          if (!write) continue; // an older statement than the balance on file
+          const ref = write.create ? db.collection('loyalty_programs').doc() : db.doc(`loyalty_programs/${matchId}`);
+          if (write.create) tx.set(ref, write.data); else tx.update(ref, write.data);
+          const push = loyaltyPushCopy(u);
+          loyalty.push({ id: ref.id, title: push.body, push });
+        }
+      }
+      if (updates.length || refs.length || loyalty.length) tx.set(lockRef, { atMs: nowMs }, { merge: true });
+    });
     if (refs.length === 0 && updates.length === 0 && loyalty.length === 0) {
       // Only statements older than what's already saved: nothing to change.
       await log(uid, importId, 'imported', subject, { items: [] });
       res.status(200).send('');
       return;
     }
-    await batch.commit();
     committed = true;
 
     let linkedTrip: string | null = null;
@@ -222,19 +224,21 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
     const updatedItems = updates.map(({ ref, d }) => ({ kind: d.collection === 'boarding_passes' ? 'boarding_pass' : 'reservation', id: ref.id, title: d.title, updated: true }));
     await log(uid, importId, 'imported', subject, { items: [...items, ...updatedItems], ...(linkedTrip ? { tripTitle: linkedTrip } : {}) });
 
-    // One booking updated or saved-as-maybe, nothing else: say exactly what happened (importNotice), or stay quiet.
-    if (loyalty.length === 0 && refs.length + updates.length === 1) {
-      const one = updates[0] ?? null;
-      const copy = one ? importNotice(one.d.title, one.result) : refs[0].probably ? importNotice(refs[0].d.title, 'probably') : null;
-      const target = one ?? refs[0];
-      if (copy || !one) {
-        const finalCopy = copy ?? emailPushCopy(items, linkedTrip, asked);
-        const isPass = target.d.collection === 'boarding_passes';
+    // Bookings only: one push saying exactly what happened (batchNotice / importNotice), or none when nothing changed.
+    if (loyalty.length === 0) {
+      const copy = refs.length === 1 && updates.length === 0 && refs[0].probably
+        ? importNotice(refs[0].d.title, 'probably')
+        : batchNotice(refs.map((r) => ({ title: r.d.title })), updates.map((u) => ({ title: u.d.title, result: u.result })), linkedTrip, asked);
+      if (copy) {
+        const told = [...refs, ...updates.filter((u) => importNotice(u.d.title, u.result))];
+        const one = told.length === 1 ? told[0] : null;
         await notifyUser(uid, {
-          notification: isPass
-            ? { type: 'email_import_pass', passId: target.ref.id, title: finalCopy.title, body: finalCopy.body }
-            : { type: 'email_import_reservation', reservationId: target.ref.id, title: finalCopy.title, body: finalCopy.body },
-          push: finalCopy,
+          notification: one
+            ? (one.d.collection === 'boarding_passes'
+              ? { type: 'email_import_pass', passId: one.ref.id, title: copy.title, body: copy.body }
+              : { type: 'email_import_reservation', reservationId: one.ref.id, title: copy.title, body: copy.body })
+            : { type: 'email_import_batch', emailImportId: importId, title: copy.title, body: copy.body },
+          push: copy,
         });
       }
       res.status(200).send('');

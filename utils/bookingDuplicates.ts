@@ -62,3 +62,9 @@ export function duplicatePairs(passes: DupBooking[], reservations: DupBooking[],
   }
   return out;
 }
+
+/** Which of two bookings a merge keeps: the one with more filled in (the server's pickKeeper; ties keep the first). */
+export function mergeOrder(a: { id: string } & object, b: { id: string } & object): { keepId: string; dropId: string } {
+  const filled = (o: object) => Object.values(o).filter((v) => v !== undefined && v !== null && v !== '').length;
+  return filled(b) > filled(a) ? { keepId: b.id, dropId: a.id } : { keepId: a.id, dropId: b.id };
+}

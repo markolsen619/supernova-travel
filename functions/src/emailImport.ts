@@ -230,3 +230,18 @@ export function importNotice(title: string, r: MergeResult | 'probably'): { titl
   if (r.suggested.length) return { title, body: `Your email has a different ${label(r.suggested[0])} — tap to review` };
   return null;
 }
+
+/**
+ * The one push for an email (final review I1): new bookings get the usual "Added" copy (counting only new ones); an email
+ * that only updated bookings says what changed — one booking's own notice, or "Updated N bookings" — and an email that
+ * changed nothing sends nothing.
+ */
+export function batchNotice(
+  created: { title: string }[], updated: { title: string; result: MergeResult }[], linkedTrip: string | null, asked: boolean,
+): { title: string; body: string } | null {
+  if (created.length) return emailPushCopy(created, linkedTrip, asked);
+  const told = updated.map((u) => ({ u, n: importNotice(u.title, u.result) })).filter((x) => x.n);
+  if (told.length === 0) return null;
+  if (told.length === 1) return told[0].n;
+  return { title: `Updated ${told.length} bookings`, body: told.map((x) => x.u.title).join(' · ') };
+}

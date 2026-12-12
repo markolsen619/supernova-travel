@@ -36,13 +36,21 @@ export function changeLine(c: ImportChange): string {
   return c.from == null || c.from === '' ? `Added ${label(c.field)} ${shown(c.to)}` : `${cap(label(c.field))} ${shown(c.from)} → ${shown(c.to)}`;
 }
 
-export function undoPatch(b: { importHistory?: ImportEntry[] }, index: number): Record<string, unknown> | null {
+export function undoPatch(b: { importHistory?: ImportEntry[]; userEdited?: string[] }, index: number): Record<string, unknown> | null {
   const hist = b.importHistory ?? [];
   const e = hist[index];
   if (!e || e.undone) return null;
   const patch: Record<string, unknown> = {};
-  for (const c of e.changes) patch[c.field] = c.from == null || c.from === '' ? null : c.from;
+  const reverted: string[] = [];
+  for (const c of e.changes) {
+    // Only a value this change still holds: a later email (or the person) may have changed it since (final review M7).
+    if (norm((b as Record<string, unknown>)[c.field]) !== norm(c.to)) continue;
+    patch[c.field] = c.from == null || c.from === '' ? null : c.from;
+    reverted.push(c.field);
+  }
   patch.importHistory = hist.map((h, i) => (i === index ? { ...h, undone: true } : h));
+  // Undone means "keep mine": the next email suggests these fields instead of re-applying them.
+  if (reverted.length) patch.userEdited = [...new Set([...(b.userEdited ?? []), ...reverted])];
   return patch;
 }
 
@@ -61,6 +69,17 @@ export function dismissSuggestionPatch(b: { importSuggestions?: Record<string, u
 }
 
 const norm = (v: unknown) => (v === undefined || v === null ? '' : String(v).trim());
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/;
+/** Equal for an edit's purposes — an instant is equal however it's written (the form saves toISOString). */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (norm(a) === norm(b)) return true;
+  if (typeof a === 'string' && typeof b === 'string' && ISO_INSTANT.test(a) && ISO_INSTANT.test(b)) {
+    const x = Date.parse(a); const y = Date.parse(b);
+    return Number.isFinite(x) && x === y;
+  }
+  return false;
+}
+
 export function editedFields(existing: Record<string, unknown>, next: Record<string, unknown>, fields: string[]): string[] {
-  return fields.filter((f) => norm(existing[f]) !== norm(next[f]));
+  return fields.filter((f) => !sameValue(existing[f], next[f]));
 }

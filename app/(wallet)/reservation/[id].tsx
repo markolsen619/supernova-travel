@@ -31,6 +31,8 @@ import { ImportBanners } from '@/components/wallet/ImportBanners';
 import { ImportHistorySheet } from '@/components/wallet/ImportHistorySheet';
 import { importedLine, undoPatch } from '@/utils/importHistory';
 import { mergeBookings } from '@/services/bookingMerge';
+import { mergeOrder } from '@/utils/bookingDuplicates';
+import { useQueryClient } from '@tanstack/react-query';
 
 const TYPE_LABELS: Record<ReservationType, string> = {
   hotel: 'Hotel',
@@ -104,13 +106,22 @@ export default function ReservationDetailScreen() {
       onError: () => Alert.alert("That didn't save", 'Check your connection and try again.'),
     });
   }, [id, updateReservation]);
+  const queryClient = useQueryClient();
   const handleMerge = useCallback((otherId: string) => {
-    if (!id) return;
+    const self = reservations.find((x) => x.id === id);
+    const other = reservations.find((x) => x.id === otherId);
+    if (!self || !other) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    mergeBookings('reservation', otherId, id)
-      .then(() => router.replace(`/(wallet)/reservation/${otherId}`))
+    // The one with more filled in is kept, whichever screen asks (same rule as the wallet's review).
+    const { keepId, dropId } = mergeOrder(self, other);
+    mergeBookings('reservation', keepId, dropId)
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['reservations'] });
+        queryClient.invalidateQueries({ queryKey: ['tripBookings'] });
+        if (keepId !== id) router.replace(`/(wallet)/reservation/${keepId}`);
+      })
       .catch(() => Alert.alert("We couldn't merge those", 'Check your connection and try again.'));
-  }, [id]);
+  }, [id, reservations, queryClient]);
   const handleOpenOther = useCallback((otherId: string) => router.push(`/(wallet)/reservation/${otherId}`), []);
 
   if (!reservation) {
