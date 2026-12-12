@@ -5,11 +5,15 @@ import {
   ScrollView,
   StyleSheet,
   Animated,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Compass, MapTrifold } from 'phosphor-react-native';
+import { Compass, MapTrifold, UserPlus, X, UsersThree } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { useLayout } from '@/hooks/useLayout';
 import { columnWidth } from '@/utils/layout';
@@ -30,6 +34,9 @@ import { BorderRadius, Spacing } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { useIsOnline } from '@/services/offline';
 import { OfflineEmptyState } from '@/components/ui/OfflineEmptyState';
+import { useSearch } from '@/hooks/useSearch';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { friendSearch, INVITE_MESSAGE } from '@/utils/findFriends';
 
 export default function ExploreScreen() {
   const online = useIsOnline();
@@ -41,6 +48,20 @@ export default function ExploreScreen() {
   const gridItemWidth = columnWidth(width, columns);
 
   const { trips, tripsLoading, suggestions, suggestionsLoading } = useExplore();
+
+  // Find friends (owner, 2026-12-11): people only, right where Explore starts — typing swaps the page for results.
+  const [friendQuery, setFriendQuery] = useState('');
+  const selfUid = useAuthStore((st) => st.user?.uid ?? null);
+  const { users: foundUsers, isSearching } = useSearch(friendQuery);
+  const found = friendSearch(friendQuery, isSearching, foundUsers, selfUid);
+  const searchingFriends = found.state !== 'idle';
+  const handleClearFriends = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setFriendQuery('');
+  }, []);
+  const handleInvite = useCallback(() => {
+    Share.share({ message: INVITE_MESSAGE }).catch(() => {});
+  }, []);
 
   const { destinations, isLoading: destinationsLoading } = useDestinations();
   const [region, setRegion] = useState<RegionChip>('all');
@@ -106,6 +127,8 @@ export default function ExploreScreen() {
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.scrollContent,
           { paddingTop: insets.top + Spacing['4'] },
@@ -121,10 +144,49 @@ export default function ExploreScreen() {
               </Text>
             </View>
           </View>
-          <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
-            Where to next
-          </Text>
+          <View style={[styles.friendField, { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder }]}>
+            <UserPlus size={18} color={colors.text.tertiary} weight="bold" />
+            <TextInput
+              value={friendQuery}
+              onChangeText={setFriendQuery}
+              placeholder="Find friends by name or @username"
+              placeholderTextColor={colors.text.tertiary}
+              style={[styles.friendInput, { color: colors.text.primary }]}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="never"
+              accessibilityLabel="Find friends by name or username"
+            />
+            {friendQuery ? (
+              <TouchableOpacity onPress={handleClearFriends} style={styles.friendClear} accessibilityRole="button" accessibilityLabel="Clear search">
+                <X size={16} color={colors.text.secondary} weight="bold" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
+
+        {searchingFriends ? (
+          <View style={styles.friendResults}>
+            {found.state === 'typing' ? (
+              <Text style={[styles.friendHint, { color: colors.text.tertiary }]}>Keep typing…</Text>
+            ) : found.state === 'loading' ? (
+              <ActivityIndicator color={colors.text.tertiary} style={{ marginTop: Spacing['6'] }} />
+            ) : found.state === 'empty' ? (
+              <EmptyState
+                icon={UsersThree}
+                title="No one by that name yet"
+                description="Invite them to Supernova and plan your next trip together."
+                actionLabel="Invite friends"
+                onAction={handleInvite}
+                actionHaptic="light"
+                size="sm"
+              />
+            ) : (
+              found.people.map((user) => <UserSuggestion key={user.uid} user={user} />)
+            )}
+          </View>
+        ) : (<>
 
         {/* ── From travelers: the feed's photos and videos (spec 2026-10-29) ── */}
         <FromTravelersRow />
@@ -237,6 +299,8 @@ export default function ExploreScreen() {
           </View>
         )}
 
+        </>)}
+
         {/* Bottom spacing for tab bar */}
         <View style={styles.bottomPad} />
       </ScrollView>
@@ -272,9 +336,20 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semiBold,
     letterSpacing: -0.02 * FontSize['2xl'],
   },
-  subtitle: {
-    fontSize: FontSize.sm,
+  friendField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing['3'],
+    marginTop: Spacing['4'],
+    paddingLeft: Spacing['4'],
+    borderRadius: BorderRadius.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 48,
   },
+  friendInput: { flex: 1, fontSize: FontSize.base, paddingVertical: Spacing['3'] },
+  friendClear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  friendResults: { paddingHorizontal: Spacing['6'], gap: Spacing['4'], marginBottom: Spacing['6'] },
+  friendHint: { fontSize: FontSize.sm, marginTop: Spacing['2'] },
   section: {
     marginBottom: Spacing['6'],
   },
