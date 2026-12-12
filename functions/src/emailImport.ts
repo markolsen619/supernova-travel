@@ -4,6 +4,7 @@
  * (emailImportFunctions.ts) does the I/O. Spec: docs/superpowers/specs/2026-10-04-email-import-design.md
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import type { EmailKind, MergeResult } from './bookingMerge';
 
 export const IMPORT_DOMAIN = 'supernovatravel.xyz';
 export const DAILY_EMAIL_IMPORTS = 25;
@@ -95,7 +96,7 @@ export function dailyKey(now: Date): string {
   return `email_imports_${now.toISOString().slice(0, 10)}`;
 }
 
-export type WalletDoc = { collection: 'boarding_passes' | 'reservations'; data: Record<string, unknown>; title: string };
+export type WalletDoc = { collection: 'boarding_passes' | 'reservations'; data: Record<string, unknown>; title: string; emailKind: EmailKind };
 
 const RES_TYPES = new Set(['hotel', 'airbnb', 'rental_car', 'restaurant', 'activity', 'show', 'transit']);
 const TRANSIT_MODES = new Set(['train', 'bus', 'ferry']);
@@ -146,6 +147,9 @@ export function bookingsFromParse(parsed: unknown, ctx: { uid: string; emailImpo
     if (out.length >= MAX_BOOKINGS_PER_EMAIL) break;
     const f = ((b as { fields?: unknown })?.fields ?? {}) as Record<string, unknown>;
     const base = { ownerUid: ctx.uid, source: 'email', emailImportId: ctx.emailImportId, createdAt: ctx.nowIso };
+    // What kind of email this booking came in (smart import): never stored on the booking itself.
+    const ek = (b as { emailKind?: unknown })?.emailKind;
+    const emailKind: EmailKind = ek === 'reminder' || ek === 'change' || ek === 'cancellation' ? ek : 'confirmation';
     if ((b as { kind?: unknown })?.kind === 'boarding_pass') {
       const flightNumber = str(f.flightNumber)?.toUpperCase();
       const origin = str(f.origin)?.toUpperCase();
@@ -155,7 +159,7 @@ export function bookingsFromParse(parsed: unknown, ctx: { uid: string; emailImpo
       const country = str(f.destinationCountryCode);
       const originCountry = str(f.originCountryCode);
       const localDate = str(f.departureLocalDate);
-      out.push({ collection: 'boarding_passes', title: flightNumber, data: clean({
+      out.push({ collection: 'boarding_passes', title: flightNumber, emailKind, data: clean({
         ...base, airline: str(f.airline) ?? '', flightNumber, origin, originCity: str(f.originCity) ?? '',
         destination, destinationCity: str(f.destinationCity) ?? '', departureTime, arrivalTime: str(f.arrivalTime),
         seat: str(f.seat), boardingGroup: str(f.boardingGroup), gate: str(f.gate), terminal: str(f.terminal),
@@ -172,7 +176,7 @@ export function bookingsFromParse(parsed: unknown, ctx: { uid: string; emailImpo
       const rawType = str((b as { reservationType?: unknown }).reservationType);
       const day = (v: unknown) => { const s = str(v); return s && DAY.test(s) ? s : undefined; };
       const country = str(f.countryCode);
-      out.push({ collection: 'reservations', title, data: clean({
+      out.push({ collection: 'reservations', title, emailKind, data: clean({
         // A transit ticket is stored as an activity + transitMode: apps before 1.0.3
         // look up an icon by type and crash on one they don't know.
         ...base, type: rawType && RES_TYPES.has(rawType) && rawType !== 'transit' ? rawType : 'activity', title,
@@ -200,34 +204,29 @@ export function trimImportLog(rows: { id: string; receivedAt: number }[], keep =
   return [...rows].sort((a, b) => b.receivedAt - a.receivedAt).slice(keep).map((r) => r.id);
 }
 
-/**
- * A boarding pass that arrives by email for a flight already saved — the airline's real pass after a booking
- * confirmation, or a test pass — updates that pass instead of adding a second one (2026-10-24). Same flight number
- * (however it's typed) departing within 18 hours: one flight, whatever time zone the day was read in.
- */
-export function existingPassFor(
-  pass: { flightNumber?: string; departureTime?: string },
-  saved: { id: string; flightNumber?: string; departureTime?: string }[],
-): string | null {
-  const norm = (s?: string) => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const ms = Date.parse(pass.departureTime ?? '');
-  if (!norm(pass.flightNumber) || !Number.isFinite(ms)) return null;
-  const hit = saved.find((s) => norm(s.flightNumber) === norm(pass.flightNumber)
-    && Math.abs(Date.parse(s.departureTime ?? '') - ms) <= 18 * 3_600_000);
-  return hit?.id ?? null;
-}
+export const FIELD_LABELS: Record<string, string> = {
+  departureLocalTime: 'departure', arrivalLocalTime: 'arrival', departureTime: 'departure', arrivalTime: 'arrival',
+  checkIn: 'check-in', checkOut: 'check-out', time: 'time', seat: 'seat', gate: 'gate', terminal: 'terminal',
+  boardingGroup: 'boarding group', address: 'address', confirmationCode: 'confirmation code', fromPlace: 'from station',
+  toPlace: 'to station', operator: 'operator', airline: 'airline', origin: 'origin', destination: 'destination',
+  originCity: 'origin city', destinationCity: 'destination city', placeCity: 'city', localDate: 'date',
+  placeCountryCode: 'country', originCountryCode: 'country', 
+};
+const label = (f: string) => FIELD_LABELS[f] ?? f;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const shown = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? v.slice(11, 16) : String(v));
 
-/** Flight details the email may refresh on a saved pass; never the owner, its status, its trip link or Wallet state. */
-const EMAIL_REFRESHES = ['emailImportId', 'airline', 'flightNumber', 'origin', 'originCity', 'destination', 'destinationCity',
-  'departureTime', 'arrivalTime', 'seat', 'boardingGroup', 'gate', 'terminal', 'barcode', 'barcodeFormat',
-  'localDate', 'placeCity', 'placeCountryCode', 'originCountryCode'];
-
-/** The update for a saved pass: only what the email actually says (a missing seat never erases a saved one). */
-export function emailPassUpdate(data: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const k of EMAIL_REFRESHES) {
-    const v = data[k];
-    if (v !== undefined && v !== null && v !== '') out[k] = v;
+/** One notification per updated booking (spec rule 2–5 copy); null when nothing worth telling happened. */
+export function importNotice(title: string, r: MergeResult | 'probably'): { title: string; body: string } | null {
+  if (r === 'probably') return { title: 'Saved to your wallet', body: `${title} · it may already be in your wallet` };
+  if (r.stale) return null;
+  if (r.cancelled) return { title: 'Booking cancelled', body: `${title} was cancelled, per your email` };
+  if (r.changed.length) {
+    const c = r.changed[0];
+    return { title: `${title} changed`, body: `${cap(label(c.field))} ${shown(c.from)} → ${shown(c.to)}` };
   }
-  return out;
+  if (r.filled.length) return { title: `Updated ${title}`, body: `Added the ${list(r.filled.map((f) => label(f.field)).filter((v, i, a) => a.indexOf(v) === i))}` };
+  if (r.suggested.length) return { title, body: `Your email has a different ${label(r.suggested[0])} — tap to review` };
+  return null;
 }

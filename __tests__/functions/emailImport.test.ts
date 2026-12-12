@@ -1,6 +1,6 @@
 import {
   signatureValid, sign, newToken, tokenFromAddress, looksLikeBooking, gmailConfirmation, importGate,
-  dailyKey, bookingsFromParse, emailPushCopy, trimImportLog, existingPassFor, emailPassUpdate } from '../../functions/src/emailImport';
+  dailyKey, bookingsFromParse, emailPushCopy, trimImportLog } from '../../functions/src/emailImport';
 
 describe('signatureValid', () => {
   const body = Buffer.from('{"to":"a@supernovatravel.xyz"}');
@@ -78,11 +78,11 @@ describe('bookingsFromParse', () => {
         checkIn: '2026-07-25', checkOut: '2026-07-28', city: 'Roma', countryCode: 'IT' } },
     ] }, ctx);
     expect(docs).toHaveLength(2);
-    expect(docs[0]).toEqual({ collection: 'boarding_passes', title: 'AA104', data: expect.objectContaining({
+    expect(docs[0]).toEqual({ collection: 'boarding_passes', title: 'AA104', emailKind: 'confirmation', data: expect.objectContaining({
       ownerUid: 'u1', source: 'email', emailImportId: 'e1', airline: 'American', flightNumber: 'AA104', origin: 'JFK',
       destination: 'FCO', status: 'upcoming', createdAt: ctx.nowIso, placeCity: 'Rome', placeCountryCode: 'IT',
       localDate: '2026-07-25', seat: '14A' }) });
-    expect(docs[1]).toEqual({ collection: 'reservations', title: 'Hotel Artemide', data: expect.objectContaining({
+    expect(docs[1]).toEqual({ collection: 'reservations', title: 'Hotel Artemide', emailKind: 'confirmation', data: expect.objectContaining({
       ownerUid: 'u1', source: 'email', type: 'hotel', title: 'Hotel Artemide', confirmationCode: '88213',
       checkIn: '2026-07-25', checkOut: '2026-07-28', placeCity: 'Roma', placeCountryCode: 'IT' }) });
   });
@@ -225,21 +225,43 @@ describe('reservation times', () => {
   });
 });
 
-describe('an emailed boarding pass for a flight already saved (2026-10-24)', () => {
-  const saved = [
-    { id: 'kl', flightNumber: 'KL1357', departureTime: '2026-11-18T15:10:00.000Z' },
-    { id: 'other', flightNumber: 'KL0639', departureTime: '2026-12-05T08:55:00.000Z' },
-  ];
-  it('finds the same flight on the same trip day, however the number is typed', () => {
-    expect(existingPassFor({ flightNumber: 'kl 1357', departureTime: '2026-11-18T15:10:00.000Z' }, saved)).toBe('kl');
-    expect(existingPassFor({ flightNumber: 'KL1357', departureTime: '2026-11-18T16:00:00.000Z' }, saved)).toBe('kl');
+
+import { importNotice } from '../../functions/src/emailImport';
+
+describe('emailKind on parsed bookings', () => {
+  const ctx = { uid: 'u1', emailImportId: 'e1', nowIso: '2026-12-11T00:00:00Z' };
+  it('reads it per booking, defaulting to confirmation', () => {
+    const docs = bookingsFromParse({ bookings: [
+      { kind: 'reservation', reservationType: 'hotel', emailKind: 'cancellation', fields: { title: 'Hotel Sacher', checkIn: '2026-11-24' } },
+      { kind: 'reservation', reservationType: 'hotel', fields: { title: 'Moods', checkIn: '2026-11-18' } },
+      { kind: 'reservation', reservationType: 'hotel', emailKind: 'nonsense', fields: { title: 'X', checkIn: '2026-11-18' } },
+    ] }, ctx);
+    expect(docs.map((d) => d.emailKind)).toEqual(['cancellation', 'confirmation', 'confirmation']);
+    expect(docs[0].data.emailKind).toBeUndefined(); // never stored on the booking
   });
-  it('the same number on another day is another flight', () => {
-    expect(existingPassFor({ flightNumber: 'KL1357', departureTime: '2026-11-20T15:10:00.000Z' }, saved)).toBeNull();
+});
+
+describe('importNotice', () => {
+  const base = { update: {}, filled: [], changed: [], suggested: [], cancelled: false, stale: false };
+  it('a change: what changed, old → new', () => {
+    expect(importNotice('Train to Vienna', { ...base, changed: [{ field: 'departureLocalTime', from: '09:19', to: '09:49' }] }))
+      .toEqual({ title: 'Train to Vienna changed', body: 'Departure 09:19 → 09:49' });
   });
-  it('updates the flight details from the email, never the owner, trip or Wallet fields, and never blanks what the email left out', () => {
-    const patch = emailPassUpdate({ ownerUid: 'u', source: 'email', createdAt: 'now', emailImportId: 'e2', status: 'upcoming', flightNumber: 'KL1357', departureTime: '2026-11-18T15:20:00.000Z', gate: 'D12', seat: '22C', airline: 'KLM' });
-    expect(patch).toEqual({ emailImportId: 'e2', flightNumber: 'KL1357', departureTime: '2026-11-18T15:20:00.000Z', gate: 'D12', seat: '22C', airline: 'KLM' });
-    expect(emailPassUpdate({ flightNumber: 'KL1357', airline: '' })).toEqual({ flightNumber: 'KL1357' });
+  it('filled blanks: what was added', () => {
+    expect(importNotice('Train to Vienna', { ...base, filled: [{ field: 'seat', from: null, to: '12A' }, { field: 'departureLocalTime', from: null, to: '09:19' }] }))
+      .toEqual({ title: 'Updated Train to Vienna', body: 'Added the seat and departure' });
+  });
+  it('a cancellation', () => {
+    expect(importNotice('Hotel Sacher', { ...base, cancelled: true })).toEqual({ title: 'Booking cancelled', body: 'Hotel Sacher was cancelled, per your email' });
+  });
+  it('a suggestion only', () => {
+    expect(importNotice('Hotel Sacher', { ...base, suggested: ['checkOut'] })).toEqual({ title: 'Hotel Sacher', body: 'Your email has a different check-out — tap to review' });
+  });
+  it('probably the same', () => {
+    expect(importNotice('Hotel Sacher', 'probably')).toEqual({ title: 'Saved to your wallet', body: 'Hotel Sacher · it may already be in your wallet' });
+  });
+  it('nothing changed or stale: no notice', () => {
+    expect(importNotice('Hotel Sacher', base)).toBeNull();
+    expect(importNotice('Hotel Sacher', { ...base, stale: true })).toBeNull();
   });
 });

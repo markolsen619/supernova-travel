@@ -6,7 +6,8 @@ import { GoogleGenerativeAI, type GenerationConfig } from '@google/generative-ai
 import { GEMINI_MODEL, thinkingFor } from './agentModel';
 import {
   IMPORT_DOMAIN, IMPORT_LOG_KEEP, MAX_BOOKINGS_PER_EMAIL, bookingsFromParse, importIdFor, dailyKey, emailPushCopy, gmailConfirmation, gmailConfirmationLink,
-  importGate, looksLikeBooking, newToken, signatureValid, tokenFromAddress, trimImportLog, type ImportStatus, existingPassFor, emailPassUpdate } from './emailImport';
+  importGate, looksLikeBooking, newToken, signatureValid, tokenFromAddress, trimImportLog, type ImportStatus, importNotice } from './emailImport';
+import { matchBooking, mergeWrite, type Saved, type MergeResult } from './bookingMerge';
 import { buildExtractionPrompt } from './parseTravelConfirmation';
 import { loyaltyFromParse, loyaltyPushCopy, mixedPushCopy, loyaltyWrite, looksLikeLoyalty, matchLoyalty, MAX_LOYALTY_PER_EMAIL } from './loyaltyImport';
 import { matchOne } from './bookingMatchFunctions';
@@ -39,6 +40,9 @@ function emailPrompt(): string {
 This is a forwarded email and may hold several bookings (for example an outbound and a return flight, or a
 hotel and a car). Return {"bookings": [ ... ]} where each entry is one object in exactly one of the two
 formats above. At most ${MAX_BOOKINGS_PER_EMAIL}.
+Add "emailKind" to every booking entry: "confirmation" (a new booking), "reminder" (a reminder or check-in email
+about an existing booking), "change" (the booking was changed — new time, date, seat, room), or "cancellation"
+(the booking was cancelled).
 This replaces the rule above about returning an empty "activity" reservation: if the email is not a confirmed
 booking — a newsletter, an offer or deal, a price alert, a receipt for something that isn't travel — return
 {"bookings": []}. Never invent a booking from an advertisement.
@@ -96,6 +100,8 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
 
     const rawMime = Buffer.from(mime ?? '', 'base64');
     const mail = await simpleParser(rawMime);
+    // When the email was sent: an older email never undoes a newer one (smart import, bookingMerge.ts).
+    const sentAtMs = mail.date instanceof Date && Number.isFinite(mail.date.getTime()) ? mail.date.getTime() : Date.now();
     subject = mail.subject ?? '';
     // Claim this message once: a redelivery or a second forward of the same email stops here.
     importId = importIdFor(uid, mail.messageId, rawMime);
@@ -149,24 +155,35 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
 
     // One batch: either everything from this email is saved, or none of it is.
     const batch = db.batch();
-    // A boarding pass for a flight already saved updates it (existingPassFor); each saved pass is used once, so
-    // two passengers' passes in one email never land on the same pass.
-    const saved = docs.some((d) => d.collection === 'boarding_passes')
-      ? (await db.collection('boarding_passes').where('ownerUid', '==', uid).get()).docs
-        .map((s) => ({ id: s.id, flightNumber: s.get('flightNumber') as string | undefined, departureTime: s.get('departureTime') as string | undefined }))
-      : [];
-    const refs = docs.map((d) => {
-      const match = d.collection === 'boarding_passes' ? existingPassFor(d.data as { flightNumber?: string; departureTime?: string }, saved) : null;
-      if (match) {
-        saved.splice(saved.findIndex((s) => s.id === match), 1);
-        const ref = db.doc(`boarding_passes/${match}`);
-        batch.update(ref, emailPassUpdate(d.data as Record<string, unknown>));
-        return { ref, d };
+    // Smart import (bookingMerge.ts): a booking already in the wallet is updated by the trust rules, never duplicated.
+    const wallet: Saved[] = [];
+    for (const col of ['boarding_passes', 'reservations'] as const) {
+      if (!docs.some((d) => d.collection === col)) continue;
+      (await db.collection(col).where('ownerUid', '==', uid).get()).docs
+        .forEach((s) => wallet.push({ id: s.id, collection: col, data: s.data() }));
+    }
+    const used = new Set<string>();
+    const nowMs = Date.now();
+    const updates: { ref: FirebaseFirestore.DocumentReference; d: typeof docs[number]; result: MergeResult }[] = [];
+    const refs: { ref: FirebaseFirestore.DocumentReference; d: typeof docs[number]; probably: boolean }[] = [];
+    for (const d of docs) {
+      const m = matchBooking({ collection: d.collection, data: d.data }, wallet, used);
+      if (m.kind === 'sure') {
+        used.add(m.id);
+        const saved = wallet.find((w) => w.id === m.id)!;
+        const result = mergeWrite(d.collection, saved.data, d.data, { source: 'email', emailKind: d.emailKind, sentAtMs, nowMs });
+        const ref = db.doc(`${d.collection}/${m.id}`);
+        if (Object.keys(result.update).length) batch.update(ref, result.update);
+        updates.push({ ref, d: { ...d, title: String(saved.data.title || saved.data.flightNumber || d.title) }, result });
+        continue;
       }
+      // A cancellation for a booking we don't have adds nothing (trust rule 5: imports never invent or delete).
+      if (d.emailKind === 'cancellation') continue;
       const ref = db.collection(d.collection).doc();
-      batch.set(ref, d.data);
-      return { ref, d };
-    });
+      batch.set(ref, m.kind === 'probably' ? { ...d.data, possibleDuplicateOf: m.id } : d.data);
+      if (m.kind === 'probably') used.add(m.id);
+      refs.push({ ref, d, probably: m.kind === 'probably' });
+    }
     const loyalty: { id: string; title: string; push: { title: string; body: string } }[] = [];
     if (statements.length) {
       const programs = (await db.collection('loyalty_programs').where('ownerUid', '==', uid).get()).docs;
@@ -182,7 +199,7 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
         loyalty.push({ id: ref.id, title: push.body, push });
       }
     }
-    if (refs.length === 0 && loyalty.length === 0) {
+    if (refs.length === 0 && updates.length === 0 && loyalty.length === 0) {
       // Only statements older than what's already saved: nothing to change.
       await log(uid, importId, 'imported', subject, { items: [] });
       res.status(200).send('');
@@ -202,7 +219,27 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
       ...refs.map(({ ref, d }) => ({ kind: d.collection === 'boarding_passes' ? 'boarding_pass' : 'reservation', id: ref.id, title: d.title })),
       ...loyalty.map((l) => ({ kind: 'loyalty', id: l.id, title: l.title })),
     ];
-    await log(uid, importId, 'imported', subject, { items, ...(linkedTrip ? { tripTitle: linkedTrip } : {}) });
+    const updatedItems = updates.map(({ ref, d }) => ({ kind: d.collection === 'boarding_passes' ? 'boarding_pass' : 'reservation', id: ref.id, title: d.title, updated: true }));
+    await log(uid, importId, 'imported', subject, { items: [...items, ...updatedItems], ...(linkedTrip ? { tripTitle: linkedTrip } : {}) });
+
+    // One booking updated or saved-as-maybe, nothing else: say exactly what happened (importNotice), or stay quiet.
+    if (loyalty.length === 0 && refs.length + updates.length === 1) {
+      const one = updates[0] ?? null;
+      const copy = one ? importNotice(one.d.title, one.result) : refs[0].probably ? importNotice(refs[0].d.title, 'probably') : null;
+      const target = one ?? refs[0];
+      if (copy || !one) {
+        const finalCopy = copy ?? emailPushCopy(items, linkedTrip, asked);
+        const isPass = target.d.collection === 'boarding_passes';
+        await notifyUser(uid, {
+          notification: isPass
+            ? { type: 'email_import_pass', passId: target.ref.id, title: finalCopy.title, body: finalCopy.body }
+            : { type: 'email_import_reservation', reservationId: target.ref.id, title: finalCopy.title, body: finalCopy.body },
+          push: finalCopy,
+        });
+      }
+      res.status(200).send('');
+      return;
+    }
 
     if (refs.length === 0 && loyalty.length === 1) {
       await notifyUser(uid, {
@@ -212,11 +249,11 @@ export const inboundEmail = onRequest({ region: 'us-central1', maxInstances: 5, 
       res.status(200).send('');
       return;
     }
-    const copy = refs.length === 0
+    const copy = refs.length + updates.length === 0
       ? { title: 'Balances updated', body: loyalty.map((l) => l.title).join(' · ') }
       : loyalty.length > 0
         ? mixedPushCopy(refs.length, loyalty.length)
-        : emailPushCopy(items, linkedTrip, asked);
+        : emailPushCopy([...items, ...updatedItems], linkedTrip, asked);
     const single = items.length === 1 ? items[0] : null;
     await notifyUser(uid, {
       notification: single
