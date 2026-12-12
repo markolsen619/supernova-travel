@@ -68,3 +68,79 @@ describe('matchBooking', () => {
     expect(matchBooking({ collection: 'reservations', data: train() }, wallet, used).kind).toBe('new');
   });
 });
+
+import { mergeWrite, HISTORY_KEEP } from '../../functions/src/bookingMerge';
+
+describe('mergeWrite (the trust rules)', () => {
+  const o = { source: 'email' as const, emailKind: 'reminder' as const, sentAtMs: 2000, nowMs: 3000 };
+  const saved = { title: 'RegioJet', confirmationCode: 'RJ8821', checkIn: '2026-11-21', departureLocalTime: '09:19', lastImportSentAtMs: 1000 };
+
+  it('fills a blank and records it', () => {
+    const r = mergeWrite('reservations', saved, { seat: '12A', departureLocalTime: '09:19' }, o);
+    expect(r.filled).toEqual([{ field: 'seat', from: null, to: '12A' }]);
+    expect(r.changed).toEqual([]);
+    expect(r.update).toMatchObject({ seat: '12A', lastImportSentAtMs: 2000 });
+    expect((r.update.importHistory as any[])[0]).toEqual({ atMs: 3000, sentAtMs: 2000, source: 'email', changes: [{ field: 'seat', from: null, to: '12A' }] });
+  });
+  it('applies a changed value and records old → new', () => {
+    const r = mergeWrite('reservations', saved, { departureLocalTime: '09:49' }, o);
+    expect(r.changed).toEqual([{ field: 'departureLocalTime', from: '09:19', to: '09:49' }]);
+    expect(r.update.departureLocalTime).toBe('09:49');
+  });
+  it('an email sent before the last one applied changes nothing', () => {
+    const r = mergeWrite('reservations', saved, { departureLocalTime: '08:00', seat: '1A' }, { ...o, sentAtMs: 500 });
+    expect(r).toMatchObject({ stale: true, update: {}, filled: [], changed: [] });
+  });
+  it('a field the person edited becomes a suggestion, never overwritten', () => {
+    const r = mergeWrite('reservations', { ...saved, userEdited: ['departureLocalTime'] }, { departureLocalTime: '09:49' }, o);
+    expect(r.changed).toEqual([]);
+    expect(r.suggested).toEqual(['departureLocalTime']);
+    expect(r.update.importSuggestions).toEqual({ departureLocalTime: '09:49' });
+    expect(r.update.departureLocalTime).toBeUndefined();
+  });
+  it('user-edited blank becomes a suggestion (they cleared it on purpose)', () => {
+    const r = mergeWrite('reservations', { ...saved, userEdited: ['seat'] }, { seat: '12A' }, o);
+    expect(r.filled).toEqual([]);
+    expect(r.update.importSuggestions).toEqual({ seat: '12A' });
+  });
+  it('a cancellation marks it cancelled and changes nothing else', () => {
+    const r = mergeWrite('reservations', saved, { departureLocalTime: '10:00' }, { ...o, emailKind: 'cancellation' });
+    expect(r.cancelled).toBe(true);
+    expect(r.update).toEqual({ cancelledByImport: { sentAtMs: 2000 }, lastImportSentAtMs: 2000 });
+  });
+  it('a later confirmation clears an earlier cancellation', () => {
+    const r = mergeWrite('reservations', { ...saved, cancelledByImport: { sentAtMs: 1500 } }, {}, { ...o, emailKind: 'change' });
+    expect(r.update.cancelledByImport).toBeNull();
+  });
+  it('the calendar only fills blanks', () => {
+    const r = mergeWrite('reservations', saved, { departureLocalTime: '09:49', seat: '3C' }, { ...o, source: 'calendar' });
+    expect(r.changed).toEqual([]);
+    expect(r.filled.map((f) => f.field)).toEqual(['seat']);
+  });
+  it('identical email changes nothing (no history entry)', () => {
+    const r = mergeWrite('reservations', saved, { departureLocalTime: '09:19', confirmationCode: 'RJ8821' }, o);
+    expect(r.filled).toEqual([]);
+    expect(r.changed).toEqual([]);
+    expect(r.update).toEqual({ lastImportSentAtMs: 2000 });
+  });
+  it('only whitelisted fields: never the owner, trip link, title or type', () => {
+    const r = mergeWrite('reservations', saved, { ownerUid: 'x', tripId: 't9', title: 'Other', type: 'hotel', notes: 'n' }, o);
+    expect(r.update).toEqual({ lastImportSentAtMs: 2000 });
+  });
+  it('a suggestion that now matches the saved value is cleared', () => {
+    const r = mergeWrite('reservations', { ...saved, importSuggestions: { departureLocalTime: '09:19' } }, { seat: '9B' }, o);
+    expect(r.update.importSuggestions).toEqual({});
+  });
+  it('history keeps the newest 20', () => {
+    const old = Array.from({ length: 25 }, (_, i) => ({ atMs: i, sentAtMs: i, source: 'email', changes: [] }));
+    const r = mergeWrite('reservations', { ...saved, importHistory: old }, { seat: '1A' }, o);
+    expect((r.update.importHistory as any[]).length).toBe(HISTORY_KEEP);
+    expect((r.update.importHistory as any[])[0].atMs).toBe(3000);
+  });
+  it('boarding passes: gate and seat change, flight number never', () => {
+    const r = mergeWrite('boarding_passes', { flightNumber: 'KL1357', gate: 'D8' }, { flightNumber: 'KL9999', gate: 'D12', seat: '14C' }, o);
+    expect(r.changed).toEqual([{ field: 'gate', from: 'D8', to: 'D12' }]);
+    expect(r.filled).toEqual([{ field: 'seat', from: null, to: '14C' }]);
+    expect(r.update.flightNumber).toBeUndefined();
+  });
+});

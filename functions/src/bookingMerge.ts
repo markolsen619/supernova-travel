@@ -65,3 +65,74 @@ export function matchBooking(incoming: { collection: Collection; data: Record<st
   });
   return probably ? { kind: 'probably', id: probably.id } : { kind: 'new' };
 }
+
+export type Source = 'email' | 'calendar';
+export type EmailKind = 'confirmation' | 'reminder' | 'change' | 'cancellation';
+export interface FieldChange { field: string; from: unknown; to: unknown }
+export interface HistoryEntry { atMs: number; sentAtMs: number; source: Source; changes: FieldChange[]; undone?: boolean }
+export interface MergeResult { update: Record<string, unknown>; filled: FieldChange[]; changed: FieldChange[]; suggested: string[]; cancelled: boolean; stale: boolean }
+
+export const HISTORY_KEEP = 20;
+
+/** What an import may set — never owner, trip link, title, type, status or Wallet state. */
+export const MERGE_FIELDS: Record<Collection, string[]> = {
+  boarding_passes: ['airline', 'origin', 'originCity', 'destination', 'destinationCity', 'departureTime', 'arrivalTime',
+    'seat', 'boardingGroup', 'gate', 'terminal', 'localDate', 'placeCity', 'placeCountryCode', 'originCountryCode'],
+  reservations: ['confirmationCode', 'checkIn', 'checkOut', 'address', 'time', 'placeCity', 'placeCountryCode', 'operator',
+    'fromPlace', 'toPlace', 'departureLocalTime', 'arrivalLocalTime', 'seat', 'originCity', 'originCountryCode'],
+};
+
+const empty = (v: unknown) => v === undefined || v === null || v === '';
+
+export function mergeWrite(
+  collection: Collection, existing: Record<string, any>, incoming: Record<string, any>,
+  o: { source: Source; emailKind: EmailKind; sentAtMs: number; nowMs: number },
+): MergeResult {
+  const out: MergeResult = { update: {}, filled: [], changed: [], suggested: [], cancelled: false, stale: false };
+  const last = typeof existing.lastImportSentAtMs === 'number' ? existing.lastImportSentAtMs : -Infinity;
+  if (o.sentAtMs < last) return { ...out, stale: true };
+  out.update.lastImportSentAtMs = Math.max(o.sentAtMs, Number.isFinite(last) ? last : o.sentAtMs);
+
+  if (o.emailKind === 'cancellation') {
+    if (o.source !== 'email') return out;
+    out.update.cancelledByImport = { sentAtMs: o.sentAtMs };
+    out.cancelled = true;
+    return out;
+  }
+  if (existing.cancelledByImport && o.source === 'email' && o.sentAtMs > (existing.cancelledByImport.sentAtMs ?? 0)) {
+    out.update.cancelledByImport = null;
+  }
+
+  const edited = new Set<string>(Array.isArray(existing.userEdited) ? existing.userEdited : []);
+  const suggestions: Record<string, unknown> = { ...(existing.importSuggestions ?? {}) };
+  let suggestionsTouched = false;
+  for (const field of MERGE_FIELDS[collection]) {
+    const to = incoming[field];
+    if (empty(to)) continue;
+    const from = existing[field];
+    if (from === to) continue;
+    if (edited.has(field)) {
+      suggestions[field] = to; suggestionsTouched = true; out.suggested.push(field);
+      continue;
+    }
+    if (empty(from)) {
+      out.update[field] = to; out.filled.push({ field, from: null, to });
+    } else if (o.source === 'email') {
+      out.update[field] = to; out.changed.push({ field, from, to });
+    }
+  }
+  // A suggestion the booking now already holds is settled.
+  for (const k of Object.keys(suggestions)) {
+    const now = k in out.update ? out.update[k] : existing[k];
+    if (now === suggestions[k] && !out.suggested.includes(k)) { delete suggestions[k]; suggestionsTouched = true; }
+  }
+  if (suggestionsTouched) out.update.importSuggestions = suggestions;
+
+  const changes = [...out.filled, ...out.changed];
+  if (changes.length) {
+    const entry: HistoryEntry = { atMs: o.nowMs, sentAtMs: o.sentAtMs, source: o.source, changes };
+    const prior = Array.isArray(existing.importHistory) ? existing.importHistory : [];
+    out.update.importHistory = [entry, ...prior].slice(0, HISTORY_KEEP);
+  }
+  return out;
+}
