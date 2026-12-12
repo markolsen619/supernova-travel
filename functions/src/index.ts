@@ -33,6 +33,7 @@ export { matchBooking, onTripWrittenRematch } from './bookingMatchFunctions';
 export { onBoardingPassWrittenShare, onReservationWrittenShare } from './sharedBookingFunctions';
 export { onTripDayCreatedBookingStops } from './bookingStopFunctions';
 export { onTripWrittenLegModes } from './legModeFunctions';
+export { mergeBookings } from './bookingMergeFunctions';
 export { inboundEmail, createImportAddress, rotateImportAddress } from './emailImportFunctions';
 export { appleWalletLink, appleWalletPass } from './appleWalletFunctions';
 export { appleWalletService, onBoardingPassWrittenWallet } from './appleWalletServiceFunctions';

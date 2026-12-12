@@ -136,3 +136,21 @@ export function mergeWrite(
   }
   return out;
 }
+
+const filledCount = (d: Record<string, any>) => Object.values(d).filter((v) => !empty(v)).length;
+
+/** Which of two bookings survives a merge: the one with more filled in (ties: the first). */
+export function pickKeeper(a: Record<string, any>, b: Record<string, any>): 'a' | 'b' {
+  return filledCount(b) > filledCount(a) ? 'b' : 'a';
+}
+
+/** The kept booking's update when merging: blanks filled from the other (no overwrites), trip link kept, histories joined. */
+export function combineBookings(collection: Collection, keep: Record<string, any>, drop: Record<string, any>): Record<string, unknown> {
+  const u: Record<string, unknown> = {};
+  for (const f of MERGE_FIELDS[collection]) if (empty(keep[f]) && !empty(drop[f])) u[f] = drop[f];
+  if (empty(keep.tripId) && !empty(drop.tripId)) { u.tripId = drop.tripId; u.tripLink = drop.tripLink ?? 'manual'; }
+  const hist = [...(keep.importHistory ?? []), ...(drop.importHistory ?? [])].sort((x: any, y: any) => (y.atMs ?? 0) - (x.atMs ?? 0));
+  if (hist.length) u.importHistory = hist.slice(0, HISTORY_KEEP);
+  u.possibleDuplicateOf = null;
+  return u;
+}

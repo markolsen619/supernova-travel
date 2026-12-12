@@ -144,3 +144,28 @@ describe('mergeWrite (the trust rules)', () => {
     expect(r.update.flightNumber).toBeUndefined();
   });
 });
+
+import { combineBookings, pickKeeper } from '../../functions/src/bookingMerge';
+
+describe('combineBookings', () => {
+  it('fills the kept booking’s blanks from the other, never overwrites', () => {
+    const u = combineBookings('reservations', { confirmationCode: 'AB1234', seat: '' }, { confirmationCode: 'ZZ9999', seat: '4B', address: 'Main St' });
+    expect(u).toMatchObject({ seat: '4B', address: 'Main St' });
+    expect(u.confirmationCode).toBeUndefined();
+  });
+  it('keeps the trip link when the kept one had none, and clears the duplicate marker', () => {
+    const u = combineBookings('reservations', { possibleDuplicateOf: 'x' }, { tripId: 't1', tripLink: 'auto' });
+    expect(u).toMatchObject({ tripId: 't1', tripLink: 'auto', possibleDuplicateOf: null });
+  });
+  it('combines histories, newest first, capped', () => {
+    const u = combineBookings('reservations', { importHistory: [{ atMs: 5 }] }, { importHistory: [{ atMs: 9 }, { atMs: 1 }] });
+    expect((u.importHistory as { atMs: number }[]).map((h) => h.atMs)).toEqual([9, 5, 1]);
+  });
+});
+
+describe('pickKeeper', () => {
+  it('keeps the one with more filled fields', () => {
+    expect(pickKeeper({ seat: '1', address: 'x' }, { seat: '1' })).toBe('a');
+    expect(pickKeeper({}, { seat: '1' })).toBe('b');
+  });
+});
