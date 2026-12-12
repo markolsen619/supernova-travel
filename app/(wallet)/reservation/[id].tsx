@@ -6,7 +6,8 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { deleteField } from 'firebase/firestore';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { CalendarX } from 'phosphor-react-native';
@@ -26,6 +27,10 @@ import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { requireOnline } from '@/services/offline';
 import { CalendarSwitchRow } from '@/components/wallet/CalendarSwitchRow';
+import { ImportBanners } from '@/components/wallet/ImportBanners';
+import { ImportHistorySheet } from '@/components/wallet/ImportHistorySheet';
+import { importedLine, undoPatch } from '@/utils/importHistory';
+import { mergeBookings } from '@/services/bookingMerge';
 
 const TYPE_LABELS: Record<ReservationType, string> = {
   hotel: 'Hotel',
@@ -51,7 +56,7 @@ function formatDate(isoDate?: string): string {
 export default function ReservationDetailScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { reservations, deleteReservation } = useReservations();
+  const { reservations, deleteReservation, updateReservation } = useReservations();
 
   const reservation = reservations.find((r) => r.id === id);
 
@@ -88,6 +93,25 @@ export default function ReservationDetailScreen() {
       ],
     );
   }, [id, deleteReservation]);
+
+  // Smart import (spec 2026-12-11): the email's changes, suggestions, cancellations and possible duplicates.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const handleImportUpdate = useCallback((patch: Record<string, unknown>) => {
+    if (!id) return;
+    // null = "delete this field" (an Undo back to blank), except the markers, which are cleared to null.
+    const fields = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null && k !== 'cancelledByImport' && k !== 'possibleDuplicateOf' ? deleteField() : v]));
+    updateReservation.mutate({ id, ...fields } as never, {
+      onError: () => Alert.alert("That didn't save", 'Check your connection and try again.'),
+    });
+  }, [id, updateReservation]);
+  const handleMerge = useCallback((otherId: string) => {
+    if (!id) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    mergeBookings('reservation', otherId, id)
+      .then(() => router.replace(`/(wallet)/reservation/${otherId}`))
+      .catch(() => Alert.alert("We couldn't merge those", 'Check your connection and try again.'));
+  }, [id]);
+  const handleOpenOther = useCallback((otherId: string) => router.push(`/(wallet)/reservation/${otherId}`), []);
 
   if (!reservation) {
     return (
@@ -140,6 +164,25 @@ export default function ReservationDetailScreen() {
         </View>
 
         {reservation.source === 'email' && <FromEmail />}
+        {importedLine(reservation) ? (
+          <TouchableOpacity onPress={() => setHistoryOpen(true)} accessibilityRole="button" style={styles.importLine}>
+            <Text style={[styles.importLineText, { color: colors.text.tertiary }]}>{importedLine(reservation)} · See changes</Text>
+          </TouchableOpacity>
+        ) : null}
+        <ImportBanners
+          kind="reservation"
+          booking={reservation}
+          onUpdate={handleImportUpdate}
+          onRemove={handleDelete}
+          onOpenOther={handleOpenOther}
+          onMerge={handleMerge}
+        />
+        <ImportHistorySheet
+          visible={historyOpen}
+          history={reservation.importHistory ?? []}
+          onUndo={(i) => { const p = undoPatch(reservation, i); if (p) handleImportUpdate(p); }}
+          onClose={() => setHistoryOpen(false)}
+        />
 
         {/* Which trip it's for (Pro): the suggestion card, then the Trip row. */}
         <TripSuggestionCard kind="reservation" item={reservation} />
@@ -260,6 +303,8 @@ function DetailRow({ label, value, valueStyle, colors, borderColor }: DetailRowP
 }
 
 const styles = StyleSheet.create({
+  importLine: { minHeight: 44, justifyContent: 'center', marginBottom: Spacing['2'] },
+  importLineText: { fontSize: FontSize.sm },
   container: {
     flex: 1,
   },

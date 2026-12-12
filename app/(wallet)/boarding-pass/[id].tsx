@@ -7,7 +7,8 @@ import {
   Alert,
   Animated,
 } from 'react-native';
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useState } from 'react';
+import { deleteField } from 'firebase/firestore';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AirplaneTilt } from 'phosphor-react-native';
@@ -30,6 +31,10 @@ import { CalendarSwitchRow } from '@/components/wallet/CalendarSwitchRow';
 import { AddToAppleWallet } from '@/components/wallet/AddToAppleWallet';
 import { AddToGoogleWallet } from '@/components/wallet/AddToGoogleWallet';
 import { CheckInButton } from '@/components/wallet/CheckInButton';
+import { ImportBanners } from '@/components/wallet/ImportBanners';
+import { ImportHistorySheet } from '@/components/wallet/ImportHistorySheet';
+import { importedLine, undoPatch } from '@/utils/importHistory';
+import { mergeBookings } from '@/services/bookingMerge';
 
 const CARD_HEIGHT = 200;
 
@@ -89,7 +94,7 @@ function FlippableCard({ pass }: { pass: BoardingPass }) {
 export default function BoardingPassDetailScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { boardingPasses, deletePass } = useBoardingPasses();
+  const { boardingPasses, deletePass, updatePass } = useBoardingPasses();
 
   const pass = boardingPasses.find((p) => p.id === id);
 
@@ -126,6 +131,24 @@ export default function BoardingPassDetailScreen() {
       ],
     );
   }, [pass, deletePass]);
+
+  // Smart import (spec 2026-12-11): the email's changes, suggestions, cancellations and possible duplicates.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const handleImportUpdate = useCallback((patch: Record<string, unknown>) => {
+    if (!id) return;
+    const fields = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null && k !== 'cancelledByImport' && k !== 'possibleDuplicateOf' ? deleteField() : v]));
+    updatePass.mutate({ id, ...fields } as never, {
+      onError: () => Alert.alert("That didn't save", 'Check your connection and try again.'),
+    });
+  }, [id, updatePass]);
+  const handleMerge = useCallback((otherId: string) => {
+    if (!id) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    mergeBookings('boarding_pass', otherId, id)
+      .then(() => router.replace(`/(wallet)/boarding-pass/${otherId}`))
+      .catch(() => Alert.alert("We couldn't merge those", 'Check your connection and try again.'));
+  }, [id]);
+  const handleOpenOther = useCallback((otherId: string) => router.push(`/(wallet)/boarding-pass/${otherId}`), []);
 
   if (!pass) {
     return (
@@ -176,6 +199,20 @@ export default function BoardingPassDetailScreen() {
         <FlightStatusUpsell />
 
         {pass.source === 'email' && <View style={styles.tripBlock}><FromEmail /></View>}
+        {importedLine(pass) ? (
+          <TouchableOpacity onPress={() => setHistoryOpen(true)} accessibilityRole="button" style={styles.importLine}>
+            <Text style={[styles.importLineText, { color: colors.text.tertiary }]}>{importedLine(pass)} · See changes</Text>
+          </TouchableOpacity>
+        ) : null}
+        <View style={styles.tripBlock}>
+          <ImportBanners kind="boarding_pass" booking={pass} onUpdate={handleImportUpdate} onRemove={handleDelete} onOpenOther={handleOpenOther} onMerge={handleMerge} />
+        </View>
+        <ImportHistorySheet
+          visible={historyOpen}
+          history={pass.importHistory ?? []}
+          onUndo={(i) => { const p = undoPatch(pass, i); if (p) handleImportUpdate(p); }}
+          onClose={() => setHistoryOpen(false)}
+        />
 
         {/* Which trip it's for (Pro): the suggestion card, then the Trip row. */}
         <View style={styles.tripBlock}>
@@ -214,6 +251,8 @@ export default function BoardingPassDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  importLine: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing['4'] },
+  importLineText: { fontSize: FontSize.sm },
   tripBlock: { marginHorizontal: Spacing['4'], marginTop: Spacing['4'] },
   container: {
     flex: 1,
