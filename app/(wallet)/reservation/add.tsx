@@ -14,7 +14,8 @@ import { draftPlaceFields } from '@/utils/walletLink';
 import { reservationKind } from '@/utils/bookingDays';
 import { chunk, normalizeTime } from '@/utils/transitTime';
 import * as Haptics from 'expo-haptics';
-import { deleteField } from 'firebase/firestore';
+import { arrayUnion, deleteField } from 'firebase/firestore';
+import { editedFields } from '@/utils/importHistory';
 import { toCalendarDate, parseCalendarDate } from '@/utils/calendarDate';
 import { useTheme } from '@/hooks/useTheme';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
@@ -197,6 +198,14 @@ export default function AddReservationScreen() {
         address: address.trim() || deleteField(),
         notes: notes.trim() || deleteField(),
       };
+      // Smart import (spec 2026-12-11): fields the person changed by hand — imports suggest instead of overwriting them.
+      const changedByHand = existing
+        ? editedFields(existing as unknown as Record<string, unknown>,
+            Object.fromEntries(Object.entries(editFields).map(([k, v]) => [k, typeof v === 'string' || typeof v === 'number' ? v : ''])),
+            ['confirmationCode', 'checkIn', 'checkOut', 'address', 'time', 'fromPlace', 'toPlace', 'departureLocalTime', 'arrivalLocalTime', 'seat', 'operator'])
+        : [];
+      if (changedByHand.length) editFields.userEdited = arrayUnion(...changedByHand);
+
       updateReservation.mutate(
         { id, ...editFields } as Partial<Reservation> & { id: string },
         {
@@ -233,7 +242,7 @@ export default function AddReservationScreen() {
         },
       );
     }
-  }, [type, title, confirmationCode, checkIn, checkOut, address, notes, uid, isEditMode, id, addReservation, updateReservation, allowance, draftPlace, afterSave, existing?.transitMode, fromPlace, toPlace, departs, arrives, seat, operator, time]);
+  }, [type, title, confirmationCode, checkIn, checkOut, address, notes, uid, isEditMode, id, addReservation, updateReservation, allowance, draftPlace, afterSave, existing, fromPlace, toPlace, departs, arrives, seat, operator, time]);
 
   const inputStyle = [
     styles.input,

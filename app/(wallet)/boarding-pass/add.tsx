@@ -12,7 +12,8 @@ import { useBookingMatch } from '@/hooks/useBookingMatch';
 import { toCalendarDate } from '@/utils/calendarDate';
 import { draftPlaceFields, flightPlaceFields, withoutDraftPlace } from '@/utils/walletLink';
 import * as Haptics from 'expo-haptics';
-import { deleteField } from 'firebase/firestore';
+import { arrayUnion, deleteField } from 'firebase/firestore';
+import { editedFields } from '@/utils/importHistory';
 import { useTheme } from '@/hooks/useTheme';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { DateField } from '@/components/wallet/DateField';
@@ -167,6 +168,14 @@ export default function AddBoardingPassScreen() {
         gate: form.gate.trim() || deleteField(),
         terminal: form.terminal.trim() || deleteField(),
       };
+      // Smart import (spec 2026-12-11): fields the person changed by hand — imports suggest instead of overwriting them.
+      const changedByHand = existing
+        ? editedFields(existing as unknown as Record<string, unknown>,
+            Object.fromEntries(Object.entries(editFields).map(([k, v]) => [k, typeof v === 'string' || typeof v === 'number' ? v : ''])),
+            ['seat', 'gate', 'terminal', 'departureTime', 'origin', 'destination', 'originCity', 'destinationCity'])
+        : [];
+      if (changedByHand.length) editFields.userEdited = arrayUnion(...changedByHand);
+
       updatePass.mutate(
         { id, ...editFields } as Partial<BoardingPass> & { id: string },
         {
@@ -206,7 +215,7 @@ export default function AddBoardingPassScreen() {
         },
       );
     }
-  }, [form, user, tier, departureDate, departureTime, isEditMode, id, updatePass, addPass, allowance, draftPlace, afterSave]);
+  }, [form, user, tier, departureDate, departureTime, isEditMode, id, updatePass, addPass, allowance, draftPlace, afterSave, existing]);
 
   const inputStyle = [
     styles.input,

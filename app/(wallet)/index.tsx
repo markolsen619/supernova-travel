@@ -1,4 +1,6 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, BackHandler, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Animated, { FadeIn, FadeOutUp, LinearTransition } from 'react-native-reanimated';
 import { router } from 'expo-router';
@@ -23,6 +25,10 @@ import { SkeletonCard } from '@/components/ui/Skeleton';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { useWalletAllowance } from '@/hooks/useWalletAllowance';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { DuplicateReview } from '@/components/wallet/DuplicateReview';
+import { duplicatePairs, type DupPair } from '@/utils/bookingDuplicates';
+import { mergeBookings } from '@/services/bookingMerge';
 
 type Segment = 'all' | 'flights' | 'reservations' | 'loyalty' | 'trips';
 
@@ -113,6 +119,50 @@ export default function WalletHubScreen() {
     (segment === 'reservations' && reservations.length === 0) ||
     (segment === 'loyalty' && loyaltyPrograms.length === 0);
 
+  // Duplicates already in the wallet (smart import, spec 2026-12-11): found on the phone, merged only on a tap.
+  const uid = useAuthStore((st) => st.user?.uid ?? '');
+  const queryClient = useQueryClient();
+  const [dismissedPairs, setDismissedPairs] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!uid) return;
+    AsyncStorage.getItem(`dupDismissed:${uid}`).then((v) => setDismissedPairs(new Set(v ? JSON.parse(v) : []))).catch(() => {});
+  }, [uid]);
+  const dupPairs = useMemo(() => duplicatePairs(
+    boardingPasses.map((b) => ({ id: b.id, kind: 'boarding_pass' as const, data: b as unknown as Record<string, unknown> })),
+    reservations.map((r) => ({ id: r.id, kind: 'reservation' as const, data: r as unknown as Record<string, unknown> })),
+    dismissedPairs,
+  ), [boardingPasses, reservations, dismissedPairs]);
+  const dupTitle = useCallback((kind: DupPair['kind'], bookingId: string) => {
+    if (kind === 'boarding_pass') {
+      const b = boardingPasses.find((x) => x.id === bookingId);
+      return b ? `${b.flightNumber} · ${b.origin} → ${b.destination}` : '';
+    }
+    return reservations.find((x) => x.id === bookingId)?.title ?? '';
+  }, [boardingPasses, reservations]);
+  const handleKeepBoth = useCallback((pair: DupPair) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const next = new Set(dismissedPairs);
+    next.add(pair.key);
+    setDismissedPairs(next);
+    AsyncStorage.setItem(`dupDismissed:${uid}`, JSON.stringify([...next])).catch(() => {});
+  }, [dismissedPairs, uid]);
+  const handleMergePair = useCallback(async (pair: DupPair) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const list: object[] = pair.kind === 'boarding_pass' ? boardingPasses : reservations;
+    const a = list.find((x) => (x as { id: string }).id === pair.a);
+    const b = list.find((x) => (x as { id: string }).id === pair.b);
+    if (!a || !b) return;
+    const filled = (o: object) => Object.values(o).filter((v) => v !== undefined && v !== null && v !== '').length;
+    const [keep, drop] = filled(b) > filled(a) ? [pair.b, pair.a] : [pair.a, pair.b];
+    try {
+      await mergeBookings(pair.kind, keep, drop);
+      queryClient.invalidateQueries({ queryKey: [pair.kind === 'boarding_pass' ? 'boardingPasses' : 'reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['tripBookings'] });
+    } catch {
+      Alert.alert("We couldn't merge those", 'Check your connection and try again.');
+    }
+  }, [boardingPasses, reservations, queryClient]);
+
   // Only while the open trip still exists (deleted or left elsewhere → back to the list with its chrome).
   const focusActive = segment === 'trips' && !!focusedTripId && myTrips.some((t) => t.tripId === focusedTripId);
   useEffect(() => {
@@ -151,6 +201,8 @@ export default function WalletHubScreen() {
 
       {/* Forwarding address for confirmation emails (Pro). */}
       <EmailImportRow />
+
+      {!focusActive ? <DuplicateReview pairs={dupPairs} titleFor={dupTitle} onMerge={handleMergePair} onKeepBoth={handleKeepBoth} /> : null}
 
       {/* Segmented control */}
       <ScrollView
