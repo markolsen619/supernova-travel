@@ -594,6 +594,16 @@ export interface BoardingPass {
   delayMinutes?: number;
   /** Day-of assistant (server-written): reminder stamps and the leave-for-the-airport time. */
   dayOf?: { key?: string; checkInSentAtMs?: number; leaveByMs?: number; driveMin?: number | null; bufferMin?: number; leaveSentAtMs?: number };
+  /** Smart import (spec 2026-12-11): newest first, ≤ 20. */
+  importHistory?: { atMs: number; sentAtMs: number; source: 'email' | 'calendar'; changes: { field: string; from: unknown; to: unknown }[]; undone?: boolean }[];
+  lastImportSentAtMs?: number;
+  /** The email's value for fields the person edited by hand (never overwritten): "The email says … · Use it". */
+  importSuggestions?: Record<string, unknown>;
+  /** Saved by an import that looked like this booking but couldn't be sure: "Merge / Keep both". */
+  possibleDuplicateOf?: string | null;
+  cancelledByImport?: { sentAtMs: number } | null;
+  /** Fields the person edited by hand — imports suggest instead of overwriting them. */
+  userEdited?: string[];
 }
 
 export type ReservationType = 'hotel' | 'airbnb' | 'rental_car' | 'restaurant' | 'activity' | 'show' | 'transit';
@@ -644,6 +654,16 @@ export interface Reservation {
   placeCity?: string;
   /** ISO 3166-1 alpha-2. For a flight, the destination's. */
   placeCountryCode?: string;
+  /** Smart import (spec 2026-12-11): newest first, ≤ 20. */
+  importHistory?: { atMs: number; sentAtMs: number; source: 'email' | 'calendar'; changes: { field: string; from: unknown; to: unknown }[]; undone?: boolean }[];
+  lastImportSentAtMs?: number;
+  /** The email's value for fields the person edited by hand (never overwritten): "The email says … · Use it". */
+  importSuggestions?: Record<string, unknown>;
+  /** Saved by an import that looked like this booking but couldn't be sure: "Merge / Keep both". */
+  possibleDuplicateOf?: string | null;
+  cancelledByImport?: { sentAtMs: number } | null;
+  /** Fields the person edited by hand — imports suggest instead of overwriting them. */
+  userEdited?: string[];
 }
 
 export type LoyaltyUnit = 'miles' | 'points' | 'nights' | 'segments';
