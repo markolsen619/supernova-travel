@@ -76,6 +76,7 @@
       ],
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
+        "android.permission.WRITE_CALENDAR",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -118,6 +119,13 @@
       "output": "static"
     },
     "plugins": [
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Supernova reads upcoming travel in your calendar — flights, trains and hotels — to fill your wallet.",
+          "remindersPermission": false
+        }
+      ],
       "expo-router",
       "expo-web-browser",
       "expo-font",
