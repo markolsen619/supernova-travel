@@ -32,6 +32,10 @@ const LEAD: Record<AiPurpose, { title: string; sends: string }> = {
     title: 'Read screenshots with AI',
     sends: "The screenshots you add, to find the places in them. They're kept privately in your account and deleted with the save.",
   },
+  calendar: {
+    title: 'Find bookings with AI',
+    sends: 'The upcoming travel events in your calendar — titles, times, places and notes — to turn them into wallet bookings. Nothing else in your calendar.',
+  },
   agent: {
     title: 'Ask Nova',
     sends: "Your trip's cities, days and stops, what you ask, and the bookings in your wallet that fall on this trip (name, date and time; never barcodes or booking codes).",

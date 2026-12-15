@@ -137,14 +137,14 @@ export function forOlderApps<T extends { kind?: unknown; reservationType?: unkno
   return { ...parsed, reservationType: 'activity', fields: { ...(parsed.fields ?? {}), transitMode: mode } };
 }
 
-export function bookingsFromParse(parsed: unknown, ctx: { uid: string; emailImportId: string; nowIso: string }): WalletDoc[] {
+export function bookingsFromParse(parsed: unknown, ctx: { uid: string; emailImportId: string; nowIso: string }, maxBookings = MAX_BOOKINGS_PER_EMAIL): WalletDoc[] {
   // A single booking returned without the list (the base prompt's own shape) still counts.
   const p = parsed as { bookings?: unknown; kind?: unknown } | null;
   const list = Array.isArray(p?.bookings) ? p!.bookings as unknown[] : p && typeof p.kind === 'string' ? [p] : null;
   if (!list) return [];
   const out: WalletDoc[] = [];
   for (const b of list) {
-    if (out.length >= MAX_BOOKINGS_PER_EMAIL) break;
+    if (out.length >= maxBookings) break;
     const f = ((b as { fields?: unknown })?.fields ?? {}) as Record<string, unknown>;
     const base = { ownerUid: ctx.uid, source: 'email', emailImportId: ctx.emailImportId, createdAt: ctx.nowIso };
     // What kind of email this booking came in (smart import): never stored on the booking itself.

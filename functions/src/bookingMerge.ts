@@ -187,7 +187,7 @@ export function combineBookings(collection: Collection, keep: Record<string, any
  */
 export function planImport(
   docs: { collection: Collection; data: Record<string, any>; emailKind: EmailKind }[], wallet: Saved[],
-  o: { sentAtMs: number; nowMs: number },
+  o: { sentAtMs: number; nowMs: number; source?: Source },
 ): { updates: { id: string; collection: Collection; index: number; result: MergeResult }[]; creates: { collection: Collection; index: number; data: Record<string, unknown>; probably: boolean }[] } {
   const used = new Set<string>();
   const updates: { id: string; collection: Collection; index: number; result: MergeResult }[] = [];
@@ -197,7 +197,7 @@ export function planImport(
     if (m.kind === 'sure') {
       used.add(m.id);
       const saved = wallet.find((w) => w.id === m.id)!;
-      updates.push({ id: m.id, collection: d.collection, index, result: mergeWrite(d.collection, saved.data, d.data, { source: 'email', emailKind: d.emailKind, sentAtMs: o.sentAtMs, nowMs: o.nowMs }) });
+      updates.push({ id: m.id, collection: d.collection, index, result: mergeWrite(d.collection, saved.data, d.data, { source: o.source ?? 'email', emailKind: d.emailKind, sentAtMs: o.sentAtMs, nowMs: o.nowMs }) });
       return;
     }
     if (m.kind === 'probably') used.add(m.id);
@@ -206,7 +206,7 @@ export function planImport(
       data: {
         ...d.data, lastImportSentAtMs: o.sentAtMs,
         ...(m.kind === 'probably' ? { possibleDuplicateOf: m.id } : {}),
-        ...(d.emailKind === 'cancellation' ? { cancelledByImport: { sentAtMs: o.sentAtMs } } : {}),
+        ...(d.emailKind === 'cancellation' && (o.source ?? 'email') === 'email' ? { cancelledByImport: { sentAtMs: o.sentAtMs } } : {}),
       },
     });
   });
