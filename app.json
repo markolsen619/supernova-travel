@@ -76,7 +76,6 @@
       ],
       "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
-        "android.permission.WRITE_CALENDAR",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -123,7 +122,7 @@
         "expo-calendar",
         {
           "calendarPermission": "Supernova reads upcoming travel in your calendar — flights, trains and hotels — to fill your wallet.",
-          "remindersPermission": false
+          "remindersPermission": "Supernova never reads or changes your reminders. iOS asks for this text because the calendar tools it uses include reminders."
         }
       ],
       "expo-router",
