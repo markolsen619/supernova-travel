@@ -23,6 +23,7 @@ export function useCalendarAutoCheck() {
         if (r.added || r.updated) {
           queryClient.invalidateQueries({ queryKey: ['reservations'] });
           queryClient.invalidateQueries({ queryKey: ['boardingPasses'] });
+          queryClient.invalidateQueries({ queryKey: ['tripBookings'] });
         }
       } catch {
         // Quiet: the next open tries again tomorrow.

@@ -51,13 +51,13 @@ describe('pickTravelEvents', () => {
     const edited = { ...e, lastModifiedDate: '2026-12-10T00:00:00.000Z' };
     expect(pickTravelEvents([edited], cals, NOW, new Set([sentKey(e)])).send).toHaveLength(1);
   });
-  it('sends only the whitelisted fields, notes trimmed, and at most 60', () => {
+  it('sends only the whitelisted fields, notes trimmed, and at most MAX_EVENTS', () => {
     const many = Array.from({ length: 80 }, (_, i) => ev(`e${i}`, 'Train to Vienna', { notes: 'x'.repeat(3000) }));
     const out = pickTravelEvents(many, cals, NOW, new Set());
     expect(out.send).toHaveLength(MAX_EVENTS);
     expect(out.travelCount).toBe(80);
     expect(Object.keys(out.send[0]).sort()).toEqual(['allDay', 'end', 'id', 'location', 'notes', 'start', 'title']);
-    expect(out.send[0].notes!.length).toBe(2000);
+    expect(out.send[0].notes!.length).toBe(500);
     expect(out.keys).toHaveLength(MAX_EVENTS);
   });
 });
@@ -68,5 +68,69 @@ describe('findSummary', () => {
     expect(findSummary({ added: 1, updated: 0, unchanged: 0 })).toBe('Added 1 booking');
     expect(findSummary({ added: 0, updated: 0, unchanged: 4 })).toBe('Your wallet already has everything in your calendar');
     expect(findSummary({ added: 0, updated: 0, unchanged: 0 })).toBe('No travel bookings found in your calendar yet');
+  });
+});
+
+// ── Final review fixes (2026-12-14) ─────────────────────────────────────────
+import { autoCheckAllowed, shouldTurnOnAuto } from '@/utils/calendarBookings';
+
+describe('final review: our own calendar, however it is named (I1)', () => {
+  it('a renamed or URL-named Supernova calendar, and events carrying our URL, are skipped', () => {
+    expect(isOurCalendar({ id: 'x', title: 'My trips (Supernova)' })).toBe(true);
+    expect(isOurCalendar({ id: 'x', title: 'supernova-a2125.web.app/cal/abc' })).toBe(true);
+    const out = pickTravelEvents([ev('a', 'UA123 · SFO → LHR', { url: 'https://supernovatravel.xyz' })], [{ id: 'home', title: 'Flights' }], NOW, new Set());
+    expect(out.send).toEqual([]);
+  });
+});
+
+describe('final review: only travel leaves the phone (I4)', () => {
+  it('meetings and lectures are not travel', () => {
+    for (const t of ['Weekly check-in', '1:1 check-in with Sam', 'CS 101 lecture', 'PR 1234 review', 'Ride to soccer', 'Bus duty', 'Booking review', 'Q3 → Q4 planning']) {
+      expect(looksLikeTravel(ev('1', t))).toBe(false);
+    }
+    expect(looksLikeTravel(ev('1', 'Fire drill', { location: 'Fire station 12' }))).toBe(false);
+  });
+  it('recurring events are never sent', () => {
+    expect(pickTravelEvents([ev('r', 'Train to Vienna', { recurring: true })], cals, NOW, new Set()).send).toEqual([]);
+  });
+  it('notes are trimmed to 500 characters', () => {
+    expect(pickTravelEvents([ev('a', 'Train to Vienna', { notes: 'x'.repeat(900) })], cals, NOW, new Set()).send[0].notes!.length).toBe(500);
+  });
+  it('an event with no title is not sent (the server would refuse the run, M2)', () => {
+    expect(pickTravelEvents([ev('a', '  ', { location: 'Vienna Airport (VIE)' })], cals, NOW, new Set()).send).toEqual([]);
+  });
+});
+
+describe('final review: at most what the server keeps (I3)', () => {
+  it('a run sends at most 30 events; the rest wait for the next run', () => {
+    const many = Array.from({ length: 45 }, (_, i) => ev(`e${i}`, 'Train to Vienna'));
+    const out = pickTravelEvents(many, cals, NOW, new Set());
+    expect(out.send).toHaveLength(30);
+    expect(out.keys).toHaveLength(30);
+    expect(out.travelCount).toBe(45);
+  });
+});
+
+describe('final review: the summary on a repeat run (M3)', () => {
+  it('says nothing is new, not that nothing was found', () => {
+    expect(findSummary({ added: 0, updated: 0, unchanged: 0, travelCount: 5 })).toBe('Nothing new in your calendar since your last check');
+    expect(findSummary({ added: 0, updated: 0, unchanged: 0, travelCount: 0 })).toBe('No travel bookings found in your calendar yet');
+  });
+});
+
+describe('final review: the daily check (I6, I7)', () => {
+  const base = { on: true, permitted: true, consentVersion: 5, lastMs: 0, nowMs: 100 * 3_600_000 };
+  it('runs only when on, permitted, consented and not run in 20 hours', () => {
+    expect(autoCheckAllowed(base)).toBe(true);
+    expect(autoCheckAllowed({ ...base, consentVersion: 4 })).toBe(false);
+    expect(autoCheckAllowed({ ...base, consentVersion: null })).toBe(false);
+    expect(autoCheckAllowed({ ...base, on: false })).toBe(false);
+    expect(autoCheckAllowed({ ...base, permitted: false })).toBe(false);
+    expect(autoCheckAllowed({ ...base, lastMs: base.nowMs - 3_600_000 })).toBe(false);
+  });
+  it('a manual run turns the daily check on only the first time, never after it was switched off', () => {
+    expect(shouldTurnOnAuto(null)).toBe(true);
+    expect(shouldTurnOnAuto('0')).toBe(false);
+    expect(shouldTurnOnAuto('1')).toBe(false);
   });
 });

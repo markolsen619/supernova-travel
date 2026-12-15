@@ -69,3 +69,43 @@ describe('consent', () => {
     expect(AI_CONSENT_MIN.screenshots).toBe(4);
   });
 });
+
+// ── Final review fixes (2026-12-14) ─────────────────────────────────────────
+describe('final review: the calendar never adds a copy (I2, I9)', () => {
+  const opts = { sentAtMs: 2, nowMs: 3, source: 'calendar' as const };
+  it('a codeless calendar booking that probably matches a saved one fills it and is not created', () => {
+    const wallet: Saved[] = [{ id: 'h1', collection: 'reservations', data: { type: 'hotel', title: 'Hotel Sacher', checkIn: '2027-02-22', checkOut: '2027-02-24', confirmationCode: 'SAC1' } }];
+    const plan = planImport([{ collection: 'reservations', data: { type: 'hotel', title: 'Hotel Sacher', checkIn: '2027-02-22', address: 'Philharmoniker Str. 4' }, emailKind: 'confirmation' }], wallet, opts);
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates.map((u) => u.id)).toEqual(['h1']);
+    expect(plan.updates[0].result.filled.map((f) => f.field)).toEqual(['address']);
+  });
+  it('two events about one booking in the same run make one booking', () => {
+    const plan = planImport([
+      { collection: 'reservations', data: { type: 'hotel', title: 'Hotel Sacher', checkIn: '2027-02-22' }, emailKind: 'confirmation' },
+      { collection: 'reservations', data: { type: 'hotel', title: 'Hotel Sacher', checkIn: '2027-02-22', checkOut: '2027-02-24' }, emailKind: 'confirmation' },
+    ], [], opts);
+    expect(plan.creates).toHaveLength(1);
+    expect(plan.creates[0].data.checkOut).toBe('2027-02-24');
+  });
+  it('email keeps its behaviour: two tickets on one code in one email stay two bookings', () => {
+    const plan = planImport([
+      { collection: 'reservations', data: { type: 'activity', transitMode: 'train', title: 'RJ', checkIn: '2027-02-22', confirmationCode: 'RJ1', seat: '12A' }, emailKind: 'confirmation' },
+      { collection: 'reservations', data: { type: 'activity', transitMode: 'train', title: 'RJ', checkIn: '2027-02-22', confirmationCode: 'RJ1', seat: '12B' }, emailKind: 'confirmation' },
+    ], [], { sentAtMs: 2, nowMs: 3 });
+    expect(plan.creates).toHaveLength(2);
+  });
+  it('the prompt asks for one booking per booking and skips cancelled events', () => {
+    const p = calendarPrompt('BASE');
+    expect(p).toContain('one entry for one booking');
+    expect(p).toContain('cancelled');
+  });
+});
+
+describe('final review: one odd event never spoils a run (M2)', () => {
+  it('drops events missing a title or time and keeps the rest', () => {
+    const r = validCalendarRequest({ runId: 'r123456789', events: [event(), { id: 'x', title: '', start: 'a', end: 'b' }] });
+    expect(r!.events.map((e) => e.id)).toEqual(['e1']);
+    expect(validCalendarRequest({ runId: 'r123456789', events: [{ id: 'x' }] })).toBeNull();
+  });
+});

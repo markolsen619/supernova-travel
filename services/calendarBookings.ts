@@ -2,7 +2,8 @@ import * as Calendar from 'expo-calendar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/services/firebase';
-import { pickTravelEvents, type CalCalendar, type CalEvent, type SentEvent } from '@/utils/calendarBookings';
+import { useAiConsentStore } from '@/stores/useAiConsentStore';
+import { autoCheckAllowed, pickTravelEvents, type CalCalendar, type CalEvent, type SentEvent } from '@/utils/calendarBookings';
 
 /**
  * Find my bookings on the phone (spec 2026-12-11): read upcoming events (read only), keep the travel ones
@@ -40,6 +41,7 @@ export async function scanCalendar(uid: string): Promise<{ send: SentEvent[]; ke
   const events: CalEvent[] = raw.map((e) => ({
     id: e.id, calendarId: e.calendarId, title: e.title ?? '', startDate: String(e.startDate), endDate: String(e.endDate),
     allDay: !!e.allDay, location: e.location ?? null, notes: e.notes ?? null, lastModifiedDate: e.lastModifiedDate ? String(e.lastModifiedDate) : null,
+    url: e.url ?? null, recurring: !!e.recurrenceRule,
   }));
   return pickTravelEvents(events, calendars, now, await sentSet(uid));
 }
@@ -56,9 +58,10 @@ export async function runFind(uid: string): Promise<{ added: number; updated: nu
 /** The daily re-check on app open: on, permitted, and not run in the last 20 hours. */
 export async function autoCheckDue(uid: string): Promise<boolean> {
   const on = (await AsyncStorage.getItem(AUTO_KEY(uid)).catch(() => null)) === '1';
-  if (!on || (await calendarPermission()) !== 'granted') return false;
-  const last = Number((await AsyncStorage.getItem(LAST_AUTO_KEY(uid)).catch(() => null)) ?? 0);
-  return Date.now() - last > 20 * 3_600_000;
+  if (!on) return false;
+  const permitted = (await calendarPermission().catch(() => 'denied')) === 'granted';
+  const lastMs = Number((await AsyncStorage.getItem(LAST_AUTO_KEY(uid)).catch(() => null)) ?? 0);
+  return autoCheckAllowed({ on, permitted, consentVersion: useAiConsentStore.getState().version, lastMs, nowMs: Date.now() });
 }
 
 export async function markAutoRan(uid: string): Promise<void> {

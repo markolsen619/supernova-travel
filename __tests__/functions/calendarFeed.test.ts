@@ -182,3 +182,12 @@ describe('isFeedRequest', () => {
     expect(isFeedRequest('POST')).toBe(false);
   });
 });
+
+describe('find my bookings never reads our feed back (final review I1)', () => {
+  it('every event carries our URL', () => {
+    const ics = buildCalendar({ trips: [], reservations: [], passes: [
+      { id: 'p1', airline: 'BA', flightNumber: 'BA117', origin: 'LHR', destination: 'JFK', departureTime: '2026-11-01T09:20:00+00:00' },
+    ] }, now);
+    expect(events(ics)[0]).toContain('URL:https://supernovatravel.xyz');
+  });
+});

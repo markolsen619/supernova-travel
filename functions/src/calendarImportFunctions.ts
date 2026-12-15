@@ -61,28 +61,35 @@ export const importCalendarBookings = onCall({ region: 'us-central1', timeoutSec
   const lockRef = db().doc(`users/${uid}/private/importLock`);
   let created: { ref: FirebaseFirestore.DocumentReference; kind: 'boarding_pass' | 'reservation' }[] = [];
   let updated = 0; let unchanged = 0;
-  await db().runTransaction(async (tx) => {
-    created = []; updated = 0; unchanged = 0;
-    await tx.get(lockRef);
-    const wallet: Saved[] = [];
-    for (const col of ['boarding_passes', 'reservations'] as const) {
-      if (!docs.some((d) => d.collection === col)) continue;
-      (await tx.get(db().collection(col).where('ownerUid', '==', uid))).docs.forEach((s) => wallet.push({ id: s.id, collection: col, data: s.data() }));
-    }
-    const plan = planImport(docs, wallet, { sentAtMs: now, nowMs: now, source: 'calendar' });
-    for (const u of plan.updates) {
-      // Calendar matches only fill blanks; the stamp is left alone so a later email still counts as newer.
-      const { lastImportSentAtMs: _stamp, ...fill } = u.result.update;
-      if (u.result.filled.length) { tx.update(db().doc(`${u.collection}/${u.id}`), fill); updated++; } else unchanged++;
-    }
-    for (const c of plan.creates) {
-      const { lastImportSentAtMs: _stamp, ...data } = c.data;
-      const ref = db().collection(c.collection).doc();
-      tx.set(ref, data);
-      created.push({ ref, kind: c.collection === 'boarding_passes' ? 'boarding_pass' : 'reservation' });
-    }
-    if (created.length || updated) tx.set(lockRef, { atMs: now }, { merge: true });
-  });
+  try {
+    await db().runTransaction(async (tx) => {
+      created = []; updated = 0; unchanged = 0;
+      await tx.get(lockRef);
+      const wallet: Saved[] = [];
+      for (const col of ['boarding_passes', 'reservations'] as const) {
+        if (!docs.some((d) => d.collection === col)) continue;
+        (await tx.get(db().collection(col).where('ownerUid', '==', uid))).docs.forEach((s) => wallet.push({ id: s.id, collection: col, data: s.data() }));
+      }
+      const plan = planImport(docs, wallet, { sentAtMs: now, nowMs: now, source: 'calendar' });
+      for (const u of plan.updates) {
+        // Calendar matches only fill blanks; the stamp is left alone so a later email still counts as newer.
+        const { lastImportSentAtMs: _stamp, ...fill } = u.result.update;
+        if (u.result.filled.length) { tx.update(db().doc(`${u.collection}/${u.id}`), fill); updated++; } else unchanged++;
+      }
+      for (const c of plan.creates) {
+        const { lastImportSentAtMs: _stamp, ...data } = c.data;
+        const ref = db().collection(c.collection).doc();
+        tx.set(ref, data);
+        created.push({ ref, kind: c.collection === 'boarding_passes' ? 'boarding_pass' : 'reservation' });
+      }
+      if (created.length || updated) tx.set(lockRef, { atMs: now }, { merge: true });
+    });
+  } catch (err) {
+    // Nothing was saved: give the run back so the retry isn't charged twice (final review M4).
+    console.warn('importCalendarBookings: save failed', { uid, err: String(err).slice(0, 160) });
+    await giveBack();
+    throw new HttpsError('unavailable', "Couldn't save your bookings right now. Try again");
+  }
   for (const c of created) await matchOne(uid, c.kind, c.ref.id).catch(() => undefined);
   console.log('importCalendarBookings', { uid, events: ask.events.length, added: created.length, updated, unchanged });
   return { added: created.length, updated, unchanged };

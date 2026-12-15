@@ -169,7 +169,8 @@ export function buildCalendar(
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Galaxie Labs//Supernova//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:Supernova trips', 'REFRESH-INTERVAL;VALUE=DURATION:PT3H', 'X-PUBLISHED-TTL:PT3H'];
   for (const e of evs) {
-    lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${stamp}`, e.start, e.end, `SUMMARY:${escapeText(e.summary)}`);
+    // URL marks our own events, so Find my bookings never reads this feed back into the wallet (utils/calendarBookings.ts).
+    lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${stamp}`, e.start, e.end, `SUMMARY:${escapeText(e.summary)}`, 'URL:https://supernovatravel.xyz');
     if (e.description) lines.push(`DESCRIPTION:${escapeText(e.description)}`);
     lines.push('END:VEVENT');
   }

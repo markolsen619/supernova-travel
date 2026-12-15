@@ -192,12 +192,49 @@ export function planImport(
   const used = new Set<string>();
   const updates: { id: string; collection: Collection; index: number; result: MergeResult }[] = [];
   const creates: { collection: Collection; index: number; data: Record<string, unknown>; probably: boolean }[] = [];
+  const source = o.source ?? 'email';
+
+  if (source === 'calendar') {
+    // Rule 6: the calendar fills, never adds a copy (final review I2, I9). A sure or probable match fills that booking — saved
+    // or made earlier in this run — and several events about one booking (check-in and check-out, two calendars) end as one.
+    const pool: Saved[] = [...wallet];
+    const working = new Map<string, Record<string, any>>();
+    const updateAt = new Map<string, number>();
+    docs.forEach((d, index) => {
+      const m = matchBooking({ collection: d.collection, data: d.data }, pool, new Set());
+      if (m.kind === 'new') {
+        const id = `new:${creates.length}`;
+        const data = { ...d.data };
+        creates.push({ collection: d.collection, index, data, probably: false });
+        pool.push({ id, collection: d.collection, data });
+        return;
+      }
+      if (m.id.startsWith('new:')) {
+        const data = creates[Number(m.id.slice(4))].data;
+        for (const [k, v] of Object.entries(d.data)) if (empty(data[k]) && !empty(v)) data[k] = v;
+        return;
+      }
+      const base = working.get(m.id) ?? pool.find((w) => w.id === m.id)!.data;
+      const result = mergeWrite(d.collection, base, d.data, { source, emailKind: 'confirmation', sentAtMs: o.sentAtMs, nowMs: o.nowMs });
+      working.set(m.id, { ...base, ...result.update });
+      const at = updateAt.get(m.id);
+      if (at === undefined) {
+        updateAt.set(m.id, updates.length);
+        updates.push({ id: m.id, collection: d.collection, index, result });
+      } else {
+        const prev = updates[at].result;
+        updates[at] = { ...updates[at], result: { ...prev, update: { ...prev.update, ...result.update }, filled: [...prev.filled, ...result.filled], suggested: [...prev.suggested, ...result.suggested] } };
+      }
+    });
+    return { updates, creates };
+  }
+
   docs.forEach((d, index) => {
     const m = matchBooking({ collection: d.collection, data: d.data }, wallet, used);
     if (m.kind === 'sure') {
       used.add(m.id);
       const saved = wallet.find((w) => w.id === m.id)!;
-      updates.push({ id: m.id, collection: d.collection, index, result: mergeWrite(d.collection, saved.data, d.data, { source: o.source ?? 'email', emailKind: d.emailKind, sentAtMs: o.sentAtMs, nowMs: o.nowMs }) });
+      updates.push({ id: m.id, collection: d.collection, index, result: mergeWrite(d.collection, saved.data, d.data, { source, emailKind: d.emailKind, sentAtMs: o.sentAtMs, nowMs: o.nowMs }) });
       return;
     }
     if (m.kind === 'probably') used.add(m.id);
@@ -206,7 +243,7 @@ export function planImport(
       data: {
         ...d.data, lastImportSentAtMs: o.sentAtMs,
         ...(m.kind === 'probably' ? { possibleDuplicateOf: m.id } : {}),
-        ...(d.emailKind === 'cancellation' && (o.source ?? 'email') === 'email' ? { cancelledByImport: { sentAtMs: o.sentAtMs } } : {}),
+        ...(d.emailKind === 'cancellation' ? { cancelledByImport: { sentAtMs: o.sentAtMs } } : {}),
       },
     });
   });
