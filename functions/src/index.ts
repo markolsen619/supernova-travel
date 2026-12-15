@@ -34,6 +34,7 @@ export { onBoardingPassWrittenShare, onReservationWrittenShare } from './sharedB
 export { onTripDayCreatedBookingStops } from './bookingStopFunctions';
 export { onTripWrittenLegModes } from './legModeFunctions';
 export { mergeBookings } from './bookingMergeFunctions';
+export { importCalendarBookings } from './calendarImportFunctions';
 export { inboundEmail, createImportAddress, rotateImportAddress } from './emailImportFunctions';
 export { appleWalletLink, appleWalletPass } from './appleWalletFunctions';
 export { appleWalletService, onBoardingPassWrittenWallet } from './appleWalletServiceFunctions';
