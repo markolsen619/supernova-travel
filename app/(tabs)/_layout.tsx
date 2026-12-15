@@ -21,6 +21,7 @@ import { useOfflinePrefetch } from '@/hooks/useOfflinePrefetch';
 import { usePendingInviteClaim } from '@/hooks/usePendingInviteClaim';
 import { useFlightLiveActivity } from '@/hooks/useFlightLiveActivity';
 import { useWidgetSync } from '@/hooks/useWidgetSync';
+import { useCalendarAutoCheck } from '@/hooks/useCalendarAutoCheck';
 import { usePendingShareOpener } from '@/hooks/useShareIntentRouting';
 
 const TABS = [
@@ -140,6 +141,7 @@ export default function TabLayout() {
   useFlightLiveActivity();
   // The Home Screen widget's next 48 hours (spec 2026-11-12).
   useWidgetSync();
+  useCalendarAutoCheck();
   return (
     <Tabs
       tabBar={(props) => <FullWidthTabBar {...(props as unknown as TabBarProps)} />}

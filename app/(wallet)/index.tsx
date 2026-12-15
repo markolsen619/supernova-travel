@@ -13,6 +13,7 @@ import { useProGate } from '@/hooks/useProGate';
 import { WalletByTripList } from '@/components/wallet/WalletByTripList';
 import { defaultSegment, toggleFocus } from '@/utils/walletByTrip';
 import { EmailImportRow } from '@/components/wallet/EmailImportRow';
+import { FindBookingsRow } from '@/components/wallet/FindBookingsRow';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { useBoardingPasses } from '@/hooks/useBoardingPasses';
 import { useReservations } from '@/hooks/useReservations';
@@ -112,6 +113,7 @@ export default function WalletHubScreen() {
   );
   const showSectionLabels = segment === 'all' && categoriesWithContent > 1;
 
+  const openFindBookings = useCallback(() => router.push('/(wallet)/find-bookings'), []);
   const walletIsEmpty = boardingPasses.length === 0 && reservations.length === 0 && loyaltyPrograms.length === 0;
 
   const currentSegmentIsEmpty =
@@ -200,6 +202,8 @@ export default function WalletHubScreen() {
 
       {/* Forwarding address for confirmation emails (Pro). */}
       <EmailImportRow />
+      {/* Find my bookings: what Gmail / Apple Mail already put in the calendar. */}
+      <FindBookingsRow />
 
       {!focusActive ? <DuplicateReview pairs={dupPairs} titleFor={dupTitle} onMerge={handleMergePair} onKeepBoth={handleKeepBoth} /> : null}
 
@@ -267,6 +271,8 @@ export default function WalletHubScreen() {
           actionLabel="Add to wallet"
           onAction={handleAdd}
           actionHaptic="none"
+          secondaryLabel="Find my bookings in your calendar"
+          onSecondary={openFindBookings}
         />
       ) : currentSegmentIsEmpty ? (
         <EmptyState
