@@ -19,6 +19,8 @@ export interface SettingsRowProps {
   accessory?: React.ReactNode;
   /** Drawn under the row for every row except a section's last. */
   showDivider?: boolean;
+  /** A hidden long-press action (e.g. the version row's test crash); no chevron, no tap action. */
+  onLongPress?: () => void;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface SettingsRowProps {
  * chrome (see settings/index.tsx) — adding a future setting is one array
  * entry, not new layout code.
  */
-export function SettingsRow({ label, value, icon: Icon, onPress, accessory, showDivider }: SettingsRowProps) {
+export function SettingsRow({ label, value, icon: Icon, onPress, accessory, showDivider, onLongPress }: SettingsRowProps) {
   const { colors } = useTheme();
 
   const content = (
@@ -55,15 +57,16 @@ export function SettingsRow({ label, value, icon: Icon, onPress, accessory, show
     showDivider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.background.cardBorder },
   ];
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
       <TouchableOpacity
         style={rowStyle}
-        onPress={() => {
+        onPress={onPress ? () => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onPress();
-        }}
-        activeOpacity={0.7}
+        } : undefined}
+        onLongPress={onLongPress}
+        activeOpacity={onPress ? 0.7 : 1}
         accessibilityLabel={label}
       >
         {content}

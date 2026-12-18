@@ -2,7 +2,7 @@
   "expo": {
     "name": "Supernova",
     "slug": "supernova-travel",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "orientation": "portrait",
     "icon": "./assets/images/SupernovaStar.png",
     "scheme": "supernova",
@@ -118,6 +118,14 @@
       "output": "static"
     },
     "plugins": [
+      [
+        "@sentry/react-native/expo",
+        {
+          "organization": "galaxie-labs",
+          "project": "supernova",
+          "url": "https://sentry.io/"
+        }
+      ],
       [
         "expo-calendar",
         {

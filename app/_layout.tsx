@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { clearWidget } from '@/services/widgetData';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useNavigationContainerRef } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -34,7 +34,10 @@ import { keepOfflineQueriesAlive, startPersistence, stopPersistence } from '@/se
 import { looksOffline } from '@/utils/offlineCache';
 import { foregroundPresentation } from '@/utils/dayOf';
 import { useShareIntentCatcher } from '@/hooks/useShareIntentRouting';
+import { initCrashReporting, navigationIntegration, setCrashUser, wrapRoot } from '@/services/crashReporting';
 
+// Crash reporting first, so a crash anywhere below is caught (spec 2026-12-17; preview/production builds only).
+initCrashReporting();
 SplashScreen.preventAutoHideAsync();
 configureGoogleSignIn();
 // Offline trips (spec 2026-10-19): queries pause without signal and show what's saved on the phone.
@@ -116,8 +119,10 @@ function AppStack() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const { setUser, setInitialized, isInitialized } = useAuthStore();
+  const navRef = useNavigationContainerRef();
+  useEffect(() => { if (navRef) navigationIntegration.registerNavigationContainer(navRef); }, [navRef]);
 
   useEffect(() => { SplashScreen.hideAsync(); }, []);
 
@@ -128,6 +133,7 @@ export default function RootLayout() {
       cancelReconnectHydrate = null;
       try {
         if (firebaseUser) {
+          void setCrashUser(firebaseUser.uid);
           // Restore this account's saved trips and wallet before routing, so an offline launch has them.
           await startPersistence(queryClient, firebaseUser.uid);
           try {
@@ -162,6 +168,7 @@ export default function RootLayout() {
         } else {
           // Sign-out and account deletion both end here (auth.signOut()), so one wipe covers both:
           // the next person on this phone never sees the previous account's trips or passes.
+          void setCrashUser(null);
           await stopPersistence(queryClient, { wipe: true });
           await clearSessionSnapshots();
           await clearWidget();
@@ -198,3 +205,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
 });
+
+export default wrapRoot(RootLayout);

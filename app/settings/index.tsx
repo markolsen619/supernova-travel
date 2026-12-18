@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { sendTestCrash } from '@/services/crashReporting';
 import * as WebBrowser from 'expo-web-browser';
 import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -119,6 +120,15 @@ export default function SettingsScreen() {
     setCalendarVisible(true);
   }, []);
   const closeCalendar = useCallback(() => setCalendarVisible(false), []);
+  // Hidden check that crash reports reach Sentry (spec 2026-12-17): long-press the version, then confirm.
+  const handleVersionLongPress = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert('Send a test crash report?', 'This checks that crash reports reach us. The app will close for the native test.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send a test error', onPress: () => sendTestCrash('js') },
+      { text: 'Close the app (native)', style: 'destructive', onPress: () => sendTestCrash('native') },
+    ]);
+  }, []);
 
   // Cancelling lands in the same Customer Center as "Subscription" — this row
   // exists so the way out is findable rather than behind a word that reads
@@ -266,7 +276,7 @@ export default function SettingsScreen() {
           {/* Holiday data (spec 2026-11-12): public holidays on trip days come from Nager.Date (services/holidays.ts). */}
           <SettingsRow label="Holiday data" value="Nager.Date" onPress={() => { WebBrowser.openBrowserAsync('https://date.nager.at').catch(() => {}); }} showDivider />
           {/* Version and build ("1.0.4 (33)"): which TestFlight build someone has, at a glance. */}
-          <SettingsRow label="Version" value={appVersionLabel(Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null, Application.nativeBuildVersion ?? null)} />
+          <SettingsRow label="Version" onLongPress={handleVersionLongPress} value={appVersionLabel(Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null, Application.nativeBuildVersion ?? null)} />
         </View>
 
         {/* Sign out */}
