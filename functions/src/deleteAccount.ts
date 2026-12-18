@@ -169,6 +169,9 @@ async function removeOwnContent(db: Db, uid: string): Promise<void> {
   const feeds = await db.collection('calendarFeeds').where('uid', '==', uid).get();
   await Promise.all(feeds.docs.map((d) => d.ref.delete()));
 
+  // Funnel milestones (funnelFunctions.ts): first-party analytics go with the account.
+  await db.doc(`funnel/${uid}`).delete().catch(() => undefined);
+
   // Trip invite links they made (tripInviteLinkFunctions.ts): none can add anyone once they're gone.
   const inviteLinks = await db.collection('tripInviteLinks').where('inviterUid', '==', uid).get();
   await Promise.all(inviteLinks.docs.map((d) => d.ref.delete()));

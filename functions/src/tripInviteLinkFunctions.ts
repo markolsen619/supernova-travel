@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import { stampFunnel } from './funnelFunctions';
 import { randomBytes } from 'crypto';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { notifyUser } from './notify';
@@ -42,6 +43,7 @@ export const createTripInviteLink = onCall({ region: 'us-central1' }, async (req
     });
     tx.set(counterRef, { count: today + 1 }, { merge: true });
   });
+  await stampFunnel(uid, { invitedAt: now });
   const url = inviteUrl(token);
   const user = userSnap.data() ?? {};
   return { token, url, message: inviteMessage(firstName(user.fullName ?? user.displayName), String(trip?.title ?? 'a trip'), url) };

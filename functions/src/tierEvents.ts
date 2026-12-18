@@ -22,6 +22,8 @@ export interface RevenueCatEvent {
   environment?: string;
   transferred_from?: string[];
   transferred_to?: string[];
+  /** TRIAL | INTRO | NORMAL | PROMOTIONAL — read by the funnel (functions/src/funnel.ts). */
+  period_type?: string | null;
 }
 
 /**

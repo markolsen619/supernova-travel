@@ -1,4 +1,5 @@
 import * as functions from 'firebase-functions/v2';
+import { stampFunnel } from './funnelFunctions';
 import * as admin from 'firebase-admin';
 import { notifyUser } from './notify';
 import { isBlockedBetween } from './moderationEvents';
@@ -80,6 +81,7 @@ export const inviteToTrip = functions.https.onCall(
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       respondedAt: null,
     });
+    await stampFunnel(inviterUid, { invitedAt: Date.now() });
 
     await notifyUser(inviteeUid, {
       notification: {

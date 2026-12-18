@@ -682,6 +682,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Funnel milestones (functions/src/funnelFunctions.ts): server-only, first-party analytics.
+    match /funnel/{uid} {
+      allow read, write: if false;
+    }
+
     // Trip-map download failures (utils/mapLoadHealth, services/mapDiagnostics): written by the
     // app, read only with the Admin SDK. At most 5 per map open, client-side.
     match /mapDiagnostics/{diagId} {

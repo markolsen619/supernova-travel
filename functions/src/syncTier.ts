@@ -1,5 +1,7 @@
 import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
+import { revenueCatMilestone, type FunnelDoc } from './funnel';
+import { stampFunnel } from './funnelFunctions';
 import * as crypto from 'crypto';
 import {
   RevenueCatEvent,
@@ -166,6 +168,12 @@ export const syncTier = functions.https.onRequest(
         res.status(500).send('User not ready');
         return;
       }
+
+      // Funnel (spec 2026-12-17): trial / paid / converted, first time only; never fails the webhook.
+      const milestone = await admin.firestore().doc(`funnel/${uid}`).get()
+        .then((snap) => revenueCatMilestone(event, snap.data() as FunnelDoc | undefined, event.event_timestamp_ms ?? Date.now()))
+        .catch(() => null);
+      if (milestone) await stampFunnel(uid as string, milestone);
 
       functions.logger.info('[syncTier] processed', {
         type: event.type,
