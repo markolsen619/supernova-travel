@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { sendTestCrash } from '@/services/crashReporting';
+import { crashReportingOn, sendTestCrash } from '@/services/crashReporting';
 import * as WebBrowser from 'expo-web-browser';
 import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -123,6 +123,10 @@ export default function SettingsScreen() {
   // Hidden check that crash reports reach Sentry (spec 2026-12-17): long-press the version, then confirm.
   const handleVersionLongPress = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (!crashReportingOn()) {
+      Alert.alert('Crash reports are off in this build', 'Only TestFlight, preview and App Store builds send them.');
+      return;
+    }
     Alert.alert('Send a test crash report?', 'This checks that crash reports reach us. The app will close for the native test.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Send a test error', onPress: () => sendTestCrash('js') },

@@ -67,7 +67,10 @@ export function SettingsRow({ label, value, icon: Icon, onPress, accessory, show
         } : undefined}
         onLongPress={onLongPress}
         activeOpacity={onPress ? 0.7 : 1}
-        accessibilityLabel={label}
+        // VoiceOver reads the value too, and a long-press-only row isn't announced as a button (final review M5).
+        accessibilityLabel={value ? `${label}, ${value}` : label}
+        accessibilityRole={onPress ? 'button' : 'text'}
+        accessibilityHint={onLongPress && !onPress ? 'Long-press to send a test crash report' : undefined}
       >
         {content}
       </TouchableOpacity>

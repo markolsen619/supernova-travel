@@ -12,6 +12,10 @@ import { scrubBreadcrumb, scrubEvent } from '@/utils/crashScrub';
  */
 export const navigationIntegration = Sentry.reactNavigationIntegration({ enableTimeToInitialDisplay: false });
 let started = false;
+let reporting = false;
+
+/** Whether this build sends crash reports (false in development builds and without a DSN). */
+export const crashReportingOn = () => reporting;
 
 export function initCrashReporting(): void {
   if (started) return;
@@ -23,6 +27,7 @@ export function initCrashReporting(): void {
     build: Application.nativeBuildVersion ?? null,
   });
   if (!opts.enabled) return;
+  reporting = true;
   Sentry.init({
     ...opts,
     integrations: [navigationIntegration],

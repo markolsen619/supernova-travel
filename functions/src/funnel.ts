@@ -10,7 +10,7 @@ export type FunnelDoc = {
   paywallAt?: number; paywallFrom?: PaywallFrom; trialAt?: number; paidAt?: number; convertedAt?: number;
 };
 
-export const CALLABLE_STEPS = ['tabs', 'paywall'] as const;
+export const CALLABLE_STEPS = ['signed_up_meta', 'tabs', 'paywall'] as const;
 export const PAYWALL_FROM: PaywallFrom[] = ['screen', 'hosted'];
 const PRO = 'supernova_pro';
 
@@ -32,10 +32,11 @@ export function firstTripKind(trip: Record<string, unknown>): TripKind {
 }
 
 export function revenueCatMilestone(
-  e: { type: string; period_type?: string | null; environment?: string; entitlement_ids?: string[] | null },
+  e: { type: string; period_type?: string | null; environment?: string; entitlement_ids?: string[] | null; store?: string },
   existing: FunnelDoc | undefined, atMs: number,
 ): FunnelDoc | null {
   if (e.environment === 'SANDBOX') return null; // App Review and test purchases never count
+  if (e.period_type === 'PROMOTIONAL' || e.store === 'PROMOTIONAL') return null; // gifted Pro isn't a purchase (final review M1)
   if (!(e.entitlement_ids ?? []).includes(PRO)) return null;
   let fields: FunnelDoc = {};
   if (e.type === 'INITIAL_PURCHASE') fields = e.period_type === 'TRIAL' ? { trialAt: atMs } : { paidAt: atMs };
@@ -48,13 +49,18 @@ export function revenueCatMilestone(
 export function callableFields(data: unknown, nowMs: number): FunnelDoc | null {
   const d = data as { step?: unknown; from?: unknown; platform?: unknown; method?: unknown } | null;
   if (!d || typeof d.step !== 'string') return null;
-  if (d.step === 'tabs') {
-    const platform = d.platform === 'ios' || d.platform === 'android' ? d.platform : 'unknown';
-    const method = d.method === 'password' || d.method === 'google' || d.method === 'apple' ? d.method : 'unknown';
-    return { tabsAt: nowMs, platform, method };
-  }
+  const platform = d.platform === 'ios' || d.platform === 'android' ? d.platform : 'unknown';
+  const method = d.method === 'password' || d.method === 'google' || d.method === 'apple' ? d.method : 'unknown';
+  // As soon as the profile exists, so people who stop before the tabs still have a platform (final review I3).
+  if (d.step === 'signed_up_meta') return { platform, method };
+  if (d.step === 'tabs') return { tabsAt: nowMs, platform, method };
   if (d.step === 'paywall') {
     return PAYWALL_FROM.includes(d.from as PaywallFrom) ? { paywallAt: nowMs, paywallFrom: d.from as PaywallFrom } : null;
   }
   return null;
+}
+
+/** What a write should add (final review M4): nothing for an account that no longer exists, so no record outlives it. */
+export function funnelWrite(existing: FunnelDoc | undefined, fields: FunnelDoc, userExists: boolean): FunnelDoc | null {
+  return userExists ? funnelPatch(existing, fields) : null;
 }

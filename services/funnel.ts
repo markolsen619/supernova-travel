@@ -11,12 +11,12 @@ function signInMethod(): 'password' | 'google' | 'apple' | 'unknown' {
   return p === 'password' ? 'password' : p === 'google.com' ? 'google' : p === 'apple.com' ? 'apple' : 'unknown';
 }
 
-export function recordFunnelStep(uid: string | null | undefined, step: 'tabs' | 'paywall', extra?: { from?: 'screen' | 'hosted' }): void {
+export function recordFunnelStep(uid: string | null | undefined, step: 'signed_up_meta' | 'tabs' | 'paywall', extra?: { from?: 'screen' | 'hosted' }): void {
   if (!uid) return;
   void (async () => {
     try {
       if (await AsyncStorage.getItem(sentKey(uid, step))) return;
-      const data = step === 'tabs'
+      const data = step === 'tabs' || step === 'signed_up_meta'
         ? { step, platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'unknown', method: signInMethod() }
         : { step, from: extra?.from ?? 'screen' };
       await httpsCallable(functions, 'funnelStep')(data);

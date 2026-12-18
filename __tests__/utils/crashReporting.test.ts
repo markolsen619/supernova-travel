@@ -28,3 +28,9 @@ describe('crashUserId', () => {
     expect(a).toBe((await sha('supernova:Dsmjg2lLzcVJfyRvPkv6bQyjRgS2')).slice(0, 16));
   });
 });
+
+describe('final review I1: no native network breadcrumbs', () => {
+  it('turns off network breadcrumbs, which bypass the JS scrubber on native crashes', () => {
+    expect(sentryOptions({ dsn: 'https://k@o.ingest.sentry.io/1', channel: 'production', version: '1', build: '1' }).enableNetworkBreadcrumbs).toBe(false);
+  });
+});

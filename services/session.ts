@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useUserStore } from '@/stores/useUserStore';
 import { useModerationStore } from '@/stores/useModerationStore';
 import { snapshotKey, parseSnapshot, type SessionSnapshot } from '@/utils/sessionSnapshot';
+import { recordFunnelStep } from '@/services/funnel';
 
 // Pre-namespacing (per-uid) onboarding flag. Never write this key again —
 // it survives only as a one-time migration source inside hydrateSession.
@@ -70,6 +71,8 @@ export async function hydrateSession(
   configureRevenueCat(firebaseUser.uid);
 
   if (!data) return { hasProfile: false, hasSeenOnboarding: false };
+  // Funnel (spec 2026-12-17): platform and sign-in method as soon as a profile exists (final review I3).
+  recordFunnelStep(firebaseUser.uid, 'signed_up_meta');
 
   useAiConsentStore.getState().setVersion(
     typeof data.aiConsentVersion === 'number' ? data.aiConsentVersion : null,

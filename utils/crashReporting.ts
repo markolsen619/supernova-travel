@@ -15,6 +15,8 @@ export function sentryOptions(env: { dsn?: string | null; channel?: string | nul
     enableAutoSessionTracking: true as const,
     attachScreenshot: false as const,
     attachViewHierarchy: false as const,
+    // Native network breadcrumbs bypass beforeSend on native crashes and carry URLs (final review I1).
+    enableNetworkBreadcrumbs: false as const,
   };
 }
 

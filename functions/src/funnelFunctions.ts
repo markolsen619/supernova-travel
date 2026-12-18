@@ -6,7 +6,7 @@
 import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { callableFields, firstTripKind, funnelPatch, type FunnelDoc } from './funnel';
+import { callableFields, firstTripKind, funnelWrite, type FunnelDoc } from './funnel';
 
 const db = () => admin.firestore();
 
@@ -14,7 +14,8 @@ export async function stampFunnel(uid: string, fields: FunnelDoc): Promise<void>
   try {
     const ref = db().doc(`funnel/${uid}`);
     await db().runTransaction(async (tx) => {
-      const patch = funnelPatch((await tx.get(ref)).data() as FunnelDoc | undefined, fields);
+      const [snap, user] = await Promise.all([tx.get(ref), tx.get(db().doc(`users/${uid}`))]);
+      const patch = funnelWrite(snap.data() as FunnelDoc | undefined, fields, user.exists);
       if (patch) tx.set(ref, patch, { merge: true });
     });
   } catch (err) {
@@ -22,7 +23,8 @@ export async function stampFunnel(uid: string, fields: FunnelDoc): Promise<void>
   }
 }
 
-export const funnelStep = onCall({ region: 'us-central1' }, async (req) => {
+// invoker public: a callable first deployed private answers 401 (claimAndroidGift, 2026-10-23) — final review M3.
+export const funnelStep = onCall({ region: 'us-central1', invoker: 'public' }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
   const fields = callableFields(req.data, Date.now());
   if (!fields) throw new HttpsError('invalid-argument', 'Unknown step');

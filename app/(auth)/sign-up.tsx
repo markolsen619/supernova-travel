@@ -28,6 +28,7 @@ import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
 import { claimUsername } from '@/services/usernames';
+import { recordFunnelStep } from '@/services/funnel';
 import { containsObjectionableText, OBJECTIONABLE_TEXT_MESSAGE } from '@/utils/contentFilter';
 
 export default function SignUpScreen() {
@@ -122,6 +123,7 @@ export default function SignUpScreen() {
       const claimedUsername = claimResult === 'ok' ? username : '';
 
       await createUserProfile(user.uid, { fullName, username: claimedUsername });
+      recordFunnelStep(user.uid, 'signed_up_meta');
       router.replace('/(auth)/onboarding');
     } catch (e: any) {
       setError(

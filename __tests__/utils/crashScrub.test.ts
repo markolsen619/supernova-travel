@@ -42,3 +42,20 @@ describe('scrubBreadcrumb', () => {
     expect(scrubBreadcrumb({ category: 'http', data: { url: 'https://a.b/c?d=e' } })).toEqual({ category: 'http', data: { url: 'https://a.b/c' } });
   });
 });
+
+describe('final review I1: breadcrumbs merged into events, native network crumbs, storage paths', () => {
+  it('scrubs the breadcrumbs carried on an event, dropping console ones', () => {
+    const e = scrubEvent({ breadcrumbs: [
+      { category: 'console', message: 'x' },
+      { category: 'http', data: { url: 'https://supernova-a2125.web.app/wallet/apple/abc123.pkpass', 'http.query': 'alt=media&token=SECRET', 'http.fragment': 'f' } },
+    ] });
+    expect(e.breadcrumbs).toEqual([{ category: 'http', data: { url: 'https://supernova-a2125.web.app/wallet/apple/[token]' } }]);
+  });
+  it('masks Firebase Storage object paths (they carry the raw uid)', () => {
+    expect(scrubText('https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/journal_photos%2FDsmjg2l%2Ftrip%2Fa.jpg?alt=media&token=t'))
+      .toBe('https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/[path]');
+  });
+  it('drops bare query strings carrying tokens', () => {
+    expect(scrubText('alt=media&token=abc')).toBe('[query]');
+  });
+});

@@ -49,3 +49,20 @@ describe('callableFields', () => {
     expect(callableFields(null, 4)).toBeNull();
   });
 });
+
+import { funnelWrite } from '../../functions/src/funnel';
+
+describe('final review fixes', () => {
+  it('I3: platform and sign-in method arrive as soon as the profile exists, not only at the tabs', () => {
+    expect(callableFields({ step: 'signed_up_meta', platform: 'android', method: 'google' }, 4)).toEqual({ platform: 'android', method: 'google' });
+  });
+  it('M1: promotional (gifted) Pro is never a trial or a purchase', () => {
+    const pro = { entitlement_ids: ['supernova_pro'], environment: 'PRODUCTION' };
+    expect(revenueCatMilestone({ ...pro, type: 'INITIAL_PURCHASE', period_type: 'PROMOTIONAL' }, undefined, 7)).toBeNull();
+    expect(revenueCatMilestone({ ...pro, type: 'NON_RENEWING_PURCHASE', store: 'PROMOTIONAL' }, undefined, 7)).toBeNull();
+  });
+  it('M4: nothing is written for an account that no longer exists', () => {
+    expect(funnelWrite(undefined, { firstTripAt: 1 }, false)).toBeNull();
+    expect(funnelWrite(undefined, { firstTripAt: 1 }, true)).toEqual({ firstTripAt: 1 });
+  });
+});

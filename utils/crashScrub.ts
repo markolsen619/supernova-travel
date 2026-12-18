@@ -7,13 +7,19 @@ const EMAIL_IMPORT = /\b[a-z0-9]{6,}@supernovatravel\.xyz\b/gi;
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const TOKEN_PATHS = /\/(join|cal|wallet\/apple)\/[^\s/?#"']+/g;
 const QUERY = /(https?:\/\/[^\s?#"']+)[?#][^\s"']*/g;
+// Firebase Storage object paths name the owner's uid (journal_photos%2F{uid}…).
+const STORAGE_PATH = /\/o\/[^\s?#"']+/g;
+// A bare query string (native network crumbs keep it apart from the URL): alt=media&token=…
+const BARE_QUERY = /^[\w.%-]+=[^\s]*$/;
 
 export function scrubText(s: string): string {
+  if (BARE_QUERY.test(s.trim())) return '[query]';
   return s
     .replace(EMAIL_IMPORT, '[import-address]')
     .replace(EMAIL, '[email]')
     .replace(QUERY, '$1')
     .replace(TOKEN_PATHS, (_m, p: string) => `/${p}/[token]`)
+    .replace(STORAGE_PATH, '/o/[path]')
     .slice(0, MAX);
 }
 
@@ -33,6 +39,8 @@ export function scrubEvent<T extends Record<string, any>>(event: T): T {
   if (e.extra) e.extra = scrubValue(e.extra);
   if (e.contexts) e.contexts = scrubValue(e.contexts);
   if (e.user) e.user = e.user.id ? { id: e.user.id } : undefined;
+  // Native breadcrumbs are merged into JS events before beforeSend (final review I1), so they're scrubbed here too.
+  if (Array.isArray(e.breadcrumbs)) e.breadcrumbs = e.breadcrumbs.map((b: any) => scrubBreadcrumb(b)).filter(Boolean);
   return e as T;
 }
 
@@ -41,7 +49,7 @@ export function scrubBreadcrumb<T extends { category?: string; message?: string;
   const out: Record<string, any> = { ...b };
   if (typeof out.message === 'string') out.message = scrubText(out.message);
   if (out.data) {
-    const { params: _params, ...rest } = out.data;
+    const { params: _params, 'http.query': _q, 'http.fragment': _f, ...rest } = out.data;
     out.data = scrubValue(rest);
   }
   return out as T;
