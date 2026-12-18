@@ -1,4 +1,6 @@
 import { PRO_ENTITLEMENT_ID } from '@/constants/revenuecat';
+import { recordFunnelStep } from '@/services/funnel';
+import { auth } from '@/services/firebase';
 import { isPurchasesReady, whenConfigured } from '@/services/revenuecat';
 
 /**
@@ -58,13 +60,21 @@ function normalize(result: string): PaywallOutcome {
   }
 }
 
+/** Funnel (spec 2026-12-17): a paywall that actually appeared — bought, restored or closed — counts as seen. */
+function shown(outcome: PaywallOutcome): PaywallOutcome {
+  if (outcome === 'purchased' || outcome === 'restored' || outcome === 'cancelled') {
+    recordFunnelStep(auth.currentUser?.uid, 'paywall', { from: 'hosted' });
+  }
+  return outcome;
+}
+
 /** Present the dashboard-configured paywall unconditionally. */
 export async function presentRemotePaywall(): Promise<PaywallOutcome> {
   if (!(await whenConfigured())) return 'unavailable';
   const UI = await loadUI();
   if (!UI) return 'unavailable';
   try {
-    return normalize(await UI.presentPaywall({ displayCloseButton: true }));
+    return shown(normalize(await UI.presentPaywall({ displayCloseButton: true })));
   } catch (error) {
     console.warn('[revenuecat-ui] presentPaywall failed:', error);
     return 'error';
@@ -84,12 +94,12 @@ export async function presentPaywallIfNeeded(): Promise<PaywallOutcome> {
   const UI = await loadUI();
   if (!UI) return 'unavailable';
   try {
-    return normalize(
+    return shown(normalize(
       await UI.presentPaywallIfNeeded({
         requiredEntitlementIdentifier: PRO_ENTITLEMENT_ID,
         displayCloseButton: true,
       }),
-    );
+    ));
   } catch (error) {
     console.warn('[revenuecat-ui] presentPaywallIfNeeded failed:', error);
     return 'error';

@@ -1,4 +1,6 @@
 import { useRef, useEffect, useCallback } from 'react';
+import { recordFunnelStep } from '@/services/funnel';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { Tabs } from 'expo-router';
 import {
   View,
@@ -142,6 +144,9 @@ export default function TabLayout() {
   // The Home Screen widget's next 48 hours (spec 2026-11-12).
   useWidgetSync();
   useCalendarAutoCheck();
+  // Funnel (spec 2026-12-17): the first time this account reaches the main tabs, with platform and sign-in method.
+  const funnelUid = useAuthStore((s) => s.user?.uid ?? null);
+  useEffect(() => { recordFunnelStep(funnelUid, 'tabs'); }, [funnelUid]);
   return (
     <Tabs
       tabBar={(props) => <FullWidthTabBar {...(props as unknown as TabBarProps)} />}

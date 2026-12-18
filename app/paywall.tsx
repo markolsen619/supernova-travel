@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { recordFunnelStep } from '@/services/funnel';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -54,6 +56,10 @@ export default function PaywallScreen() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Funnel (spec 2026-12-17): the first time this account sees a paywall.
+  const paywallUid = useAuthStore((s) => s.user?.uid ?? null);
+  useEffect(() => { recordFunnelStep(paywallUid, 'paywall', { from: 'screen' }); }, [paywallUid]);
 
   // Pre-select the annual plan once offerings land.
   useEffect(() => {
