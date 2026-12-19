@@ -84,3 +84,19 @@ describe('loyaltySourceLine', () => {
     expect(loyaltySourceLine({ source: undefined, balanceAsOf: undefined })).toBeNull();
   });
 });
+
+import { forwardingProven } from '@/utils/emailImport';
+
+describe('forwardingProven (Kuba, 2026-12-19: the confirm card stayed after he confirmed)', () => {
+  const at = new Date('2026-12-19T21:07:00Z');
+  const entry = (status: string, iso: string) => ({ id: iso, status, subject: 's', items: [], receivedAt: new Date(iso) }) as never;
+  it('a real email after the latest Gmail confirmation proves forwarding works', () => {
+    expect(forwardingProven([entry('imported', '2026-12-19T21:30:00Z'), entry('gmail_confirmation', '2026-12-19T21:07:00Z')], at)).toBe(true);
+    expect(forwardingProven([entry('skipped', '2026-12-19T22:00:00Z')], at)).toBe(true);
+  });
+  it('only confirmations, or emails from before it, prove nothing', () => {
+    expect(forwardingProven([entry('gmail_confirmation', '2026-12-19T21:07:00Z'), entry('gmail_confirmation', '2026-12-19T09:43:00Z')], at)).toBe(false);
+    expect(forwardingProven([entry('imported', '2026-12-18T10:00:00Z')], at)).toBe(false);
+    expect(forwardingProven([], null)).toBe(false);
+  });
+});

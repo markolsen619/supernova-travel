@@ -150,6 +150,10 @@ export default function EmailImportScreen() {
               </Text>
               <CopyButton value={address} label="Copy address" />
             </View>
+            {/* Gmail forwarding only acts on new mail (Kuba, 2026-12-19: his ticket arrived before he set it up). */}
+            <Text style={[styles.caption, { color: colors.text.tertiary }]}>
+              Emails already in your inbox won’t forward by themselves. Forward them to this address once.
+            </Text>
           </View>
 
           {/* Gmail confirms forwarding by a link now (its settings page has no code box). */}
@@ -157,7 +161,7 @@ export default function EmailImportScreen() {
             <View style={[styles.card, card]}>
               <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>GMAIL FORWARDING</Text>
               <Text style={[styles.body, styles.gmailBody, { color: colors.text.primary }]}>
-                Gmail is asking you to confirm forwarding to this address.
+                Gmail sent a confirmation for this address. Confirm it if you haven’t yet — already confirmed? You’re all set.
               </Text>
               <TouchableOpacity
                 onPress={() => {
