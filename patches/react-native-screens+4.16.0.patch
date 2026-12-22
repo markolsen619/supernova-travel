@@ -1,0 +1,15 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+index 2b7dcff..0c99e80 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+@@ -498,7 +498,9 @@ class Screen(
+                     // wrong index if we called `startViewTransition` on the views on new arch.
+                     // We add a simple View to bump the number of children to make it work.
+                     // TODO: find a better way to handle this scenario
+-                    it.addView(View(context), i)
++                    // Appended, not inserted at `i`: a filler before the circle inflates the index `onMeasure`
++                    // caches for it, which then outlives the child it points at (upstream PR #4519, screens 4.28.0).
++                    it.addView(View(context))
+                 } else {
+                     child?.let { view -> it.startViewTransition(view) }
+                 }
