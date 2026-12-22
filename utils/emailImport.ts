@@ -31,6 +31,16 @@ export function gmailCodeFresh(at: Date | null, now: Date): boolean {
   return !!at && now.getTime() - at.getTime() < 24 * 60 * 60 * 1000;
 }
 
+/**
+ * Gmail never tells us when the person clicks its confirmation link, so the "Confirm in Gmail" card would stay for a
+ * day after they'd confirmed (Kuba, 2026-12-19). Any real email arriving after the latest confirmation proves
+ * forwarding works — then the card goes away.
+ */
+export function forwardingProven(entries: EmailImportEntry[], confirmationAt: Date | null): boolean {
+  if (!confirmationAt) return false;
+  return entries.some((e) => e.status !== 'gmail_confirmation' && !!e.receivedAt && e.receivedAt.getTime() > confirmationAt.getTime());
+}
+
 export const GMAIL_FILTER = 'subject:(confirmation OR itinerary OR booking OR reservation OR e-ticket OR "boarding pass")';
 
 /** Gmail's second filter: rewards-program statements (functions/src/loyaltyImport.ts). */

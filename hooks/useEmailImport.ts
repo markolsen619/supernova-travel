@@ -5,7 +5,7 @@ import { db } from '@/services/firebase';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { callCreateImportAddress, callRotateImportAddress } from '@/services/gemini';
 import { reconcileServerTier } from '@/services/tier';
-import { addressFor, gmailCodeFresh, safeGmailLink, type EmailImportEntry } from '@/utils/emailImport';
+import { addressFor, forwardingProven, gmailCodeFresh, safeGmailLink, type EmailImportEntry } from '@/utils/emailImport';
 
 interface EmailImportState { address: string | null; gmailCode: string | null; gmailLink: string | null; entries: EmailImportEntry[] }
 
@@ -27,22 +27,24 @@ export function useEmailImport() {
       ]);
       const p = priv.data();
       const codeAt: Date | null = p?.gmailForwardingCode?.at?.toDate?.() ?? null;
-      const fresh = !!p?.gmailForwardingCode && gmailCodeFresh(codeAt, new Date());
+      const entries = log.docs.map((d) => {
+        const e = d.data();
+        return {
+          id: d.id,
+          receivedAt: e.receivedAt?.toDate?.() ?? null,
+          subject: String(e.subject ?? ''),
+          status: e.status,
+          items: Array.isArray(e.items) ? e.items : [],
+          ...(e.tripTitle ? { tripTitle: String(e.tripTitle) } : {}),
+        } as EmailImportEntry;
+      });
+      // The confirm card goes once a real email has arrived since the confirmation (forwarding demonstrably works).
+      const fresh = !!p?.gmailForwardingCode && gmailCodeFresh(codeAt, new Date()) && !forwardingProven(entries, codeAt);
       return {
         address: addressFor(p?.token),
         gmailLink: fresh ? safeGmailLink(p?.gmailForwardingCode?.link) : null,
-        gmailCode: p?.gmailForwardingCode?.code && gmailCodeFresh(codeAt, new Date()) ? String(p.gmailForwardingCode.code) : null,
-        entries: log.docs.map((d) => {
-          const e = d.data();
-          return {
-            id: d.id,
-            receivedAt: e.receivedAt?.toDate?.() ?? null,
-            subject: String(e.subject ?? ''),
-            status: e.status,
-            items: Array.isArray(e.items) ? e.items : [],
-            ...(e.tripTitle ? { tripTitle: String(e.tripTitle) } : {}),
-          } as EmailImportEntry;
-        }),
+        gmailCode: fresh && p?.gmailForwardingCode?.code ? String(p.gmailForwardingCode.code) : null,
+        entries,
       };
     },
   });
