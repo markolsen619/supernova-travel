@@ -35,7 +35,8 @@ import { mergeOrder } from '@/utils/bookingDuplicates';
 
 describe('mergeOrder (final review, raised M9)', () => {
   it('keeps the booking with more filled in, whichever screen asks', () => {
-    expect(mergeOrder({ id: 'a', seat: '1A', address: 'x', code: '' }, { id: 'b', seat: '1A' })).toEqual({ keepId: 'a', dropId: 'b' });
-    expect(mergeOrder({ id: 'a' }, { id: 'b', seat: '1A' })).toEqual({ keepId: 'b', dropId: 'a' });
+    const full = { id: 'a', seat: '1A', address: 'x', code: '' }; const less = { id: 'b', seat: '1A' }; const bare = { id: 'a' };
+    expect(mergeOrder(full, less)).toEqual({ keepId: 'a', dropId: 'b' });
+    expect(mergeOrder(bare, less)).toEqual({ keepId: 'b', dropId: 'a' });
   });
 });
