@@ -8,14 +8,16 @@ import {
   TouchableOpacity,
   Platform,
 } from 'react-native';
+import { AmbassadorBadge } from '@/components/profile/AmbassadorBadge';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
 import { useQuery } from '@tanstack/react-query';
 import {
   Wallet,
+  Gift,
   Gear,
   PencilSimple,
   MapTrifold,
@@ -220,6 +222,11 @@ function ProfileScreenContent() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push('/(wallet)');
   }, []);
+  // Referral program (2026-12-22): Invite friends — give a month, get a month.
+  const handleInvite = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/invite' as Href);
+  }, []);
 
   const handlePostPress = useCallback((postId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -251,6 +258,14 @@ function ProfileScreenContent() {
               accessibilityLabel="Wallet"
             >
               <Wallet size={20} color={colors.text.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleInvite}
+              style={[styles.heroIconBtn, { backgroundColor: colors.background.card }]}
+              activeOpacity={0.7}
+              accessibilityLabel="Invite friends"
+            >
+              <Gift size={20} color={colors.text.primary} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSettings}
@@ -298,6 +313,7 @@ function ProfileScreenContent() {
             </View>
           </View>
           <Text style={[styles.heroName, { color: colors.text.primary }]}>{fullName}</Text>
+          {profile?.ambassador ? <AmbassadorBadge /> : null}
           {username ? (
             <Text style={[styles.heroUsername, { color: colors.text.tertiary }]}>@{username}</Text>
           ) : null}

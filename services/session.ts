@@ -91,6 +91,7 @@ export async function hydrateSession(
     followersCount: data.followersCount ?? 0,
     followingCount: data.followingCount ?? 0,
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+    ...(data.ambassador === true ? { ambassador: true } : {}),
     settings: {
       privacy: data.settings?.privacy === 'private' ? 'private' : 'public',
       // Friends' globes: on unless turned off (Settings → Privacy).

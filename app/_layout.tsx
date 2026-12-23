@@ -104,6 +104,7 @@ function AppStack() {
         <Stack.Screen name="connections/[uid]" />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-to-feed" options={{ presentation: 'modal' }} />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="(wallet)" />

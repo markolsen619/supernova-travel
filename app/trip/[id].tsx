@@ -91,6 +91,7 @@ import { isOnline, requireOnline, useIsOnline } from '@/services/offline';
 import { CalendarSheet } from '@/components/calendar/CalendarSheet';
 import { Image as CachedImage } from 'expo-image';
 import { MakeItYours } from '@/components/trip/MakeItYours';
+import { InviteFriendsCard } from '@/components/referral/InviteFriendsCard';
 import { useWishlist } from '@/hooks/useWishlist';
 import { TripWishlistSheet } from '@/components/wishlist/TripWishlistSheet';
 import { CityWishlistCard } from '@/components/wishlist/CityWishlistCard';
@@ -1481,6 +1482,8 @@ export default function TripDetailScreen() {
           <Text style={[styles.title, { color: colors.text.primary }]}>{trip.title}</Text>
         </View>
         <MakeItYours trip={trip} authorName={authorName} />
+        {/* Referral program (2026-12-22): once, on the owner's first trip. */}
+        <InviteFriendsCard isOwner={isOwner} />
 
         {/* Trip members — only worth a row once someone besides the owner
             has actually accepted; an author-only stack of one isn't news. */}

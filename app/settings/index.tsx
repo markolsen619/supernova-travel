@@ -10,11 +10,11 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { crashReportingOn, sendTestCrash } from '@/services/crashReporting';
 import * as WebBrowser from 'expo-web-browser';
-import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank } from 'phosphor-react-native';
+import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank, Gift } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { CancelReasonSheet } from '@/components/settings/CancelReasonSheet';
@@ -115,6 +115,8 @@ export default function SettingsScreen() {
   const [cancelVisible, setCancelVisible] = useState(false);
   const [calendarVisible, setCalendarVisible] = useState(false);
   const { token: calendarToken } = useCalendarFeed();
+  // Referral program (2026-12-22): Invite friends — give a month, get a month.
+  const openInvite = useCallback(() => router.push('/invite' as Href), []);
   const openCalendar = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCalendarVisible(true);
@@ -238,6 +240,12 @@ export default function SettingsScreen() {
             label="Privacy"
             icon={LockSimple}
             onPress={() => router.push('/settings/privacy')}
+            showDivider
+          />
+          <SettingsRow
+            label="Invite friends"
+            icon={Gift}
+            onPress={openInvite}
             showDivider
           />
           <SettingsRow
