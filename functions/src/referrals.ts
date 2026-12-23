@@ -2,6 +2,7 @@
  * Referral program rules (spec docs/superpowers/specs/2026-12-22-referral-program-design.md): codes, who may claim,
  * what the sharer earns, and how free months stack. Pure — no firebase-admin.
  */
+import { randomInt } from 'crypto';
 import { PRO_ENTITLEMENT_ID, type RevenueCatSubscriber } from './tierEvents';
 
 export const REFERRAL_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -9,6 +10,10 @@ export const REFERRAL_MONTH_MS = 30 * 86_400_000;
 export const REFERRAL_YEARLY_CAP = 6;
 export const CLAIM_MAX_AGE_MS = 7 * 86_400_000;
 const CODE_RE = new RegExp(`^[${REFERRAL_ALPHABET}]{8}$`);
+
+/** Cryptographic randomness for codes (security review, 2026-12-22): Math.random's sequence can be predicted, which
+ *  would let someone guess other people's links. */
+export const secureRandom = (): number => randomInt(0, 2 ** 32) / 2 ** 32;
 
 export function newReferralCode(random: () => number): string {
   let out = '';

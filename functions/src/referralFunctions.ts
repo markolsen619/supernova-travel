@@ -7,7 +7,7 @@ import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { PRO_ENTITLEMENT_ID, type RevenueCatSubscriber, tierFromSubscriber } from './tierEvents';
 import {
-  canClaim, firstNameOf, isReferralCode, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, shouldReward,
+  canClaim, firstNameOf, isReferralCode, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, secureRandom, shouldReward,
   stackedEndMs, REFERRAL_MONTH_MS, REFERRAL_YEARLY_CAP,
 } from './referrals';
 import { isBlockedBetween } from './moderationEvents';
@@ -48,7 +48,7 @@ export const getReferralCode = functions.https.onCall({ region: 'us-central1', i
   let priv = (await privRef.get()).data() ?? {};
   if (!isReferralCode(priv.code)) {
     for (let attempt = 0; attempt < 5 && !isReferralCode(priv.code); attempt++) {
-      const code = newReferralCode(Math.random);
+      const code = newReferralCode(secureRandom);
       await db().runTransaction(async (tx) => {
         const [codeSnap, mine] = await Promise.all([tx.get(db().doc(`referralCodes/${code}`)), tx.get(privRef)]);
         if (isReferralCode(mine.data()?.code)) { priv = mine.data()!; return; }

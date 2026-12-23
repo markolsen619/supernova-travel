@@ -89,3 +89,14 @@ describe('firstNameOf', () => {
     expect(firstNameOf(null)).toBe('A friend');
   });
 });
+
+import { secureRandom } from '../../functions/src/referrals';
+
+describe('secureRandom (security review: codes must not be guessable)', () => {
+  it('is in [0, 1) and gives valid, distinct codes', () => {
+    for (let i = 0; i < 200; i++) { const r = secureRandom(); expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(1); }
+    const codes = new Set(Array.from({ length: 200 }, () => newReferralCode(secureRandom)));
+    expect(codes.size).toBe(200);
+    codes.forEach((c) => expect(isReferralCode(c)).toBe(true));
+  });
+});
