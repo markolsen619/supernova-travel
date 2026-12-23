@@ -124,7 +124,7 @@ import { claimStep, inviterNameOf, rewardNotice } from '../../functions/src/refe
 
 describe('claimStep (polish 2026-12-23): claim, retry the undelivered month, or refuse', () => {
   const base = { accountAgeMs: DAY, selfUid: 'me', codeOwnerUid: 'mark', blocked: false, existing: undefined };
-  const undelivered = { referrerUid: 'mark', friendGrantedAt: null };
+  const undelivered = { friendGrantedAt: null };
   it('nothing recorded yet: the same answers as canClaim', () => {
     expect(claimStep(base)).toBe('claim');
     expect(claimStep({ ...base, accountAgeMs: CLAIM_MAX_AGE_MS + 1 })).toBe('not_new');
@@ -142,9 +142,9 @@ describe('claimStep (polish 2026-12-23): claim, retry the undelivered month, or 
     expect(claimStep({ ...base, existing: undelivered, blocked: true })).toBe('invalid');
   });
   it('already delivered (a month, or they had Pro): already', () => {
-    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 5 } })).toBe('already');
-    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 'has_pro' } })).toBe('already');
-    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 5 }, codeOwnerUid: null })).toBe('already');
+    expect(claimStep({ ...base, existing: { friendGrantedAt: 5 } })).toBe('already');
+    expect(claimStep({ ...base, existing: { friendGrantedAt: 'has_pro' } })).toBe('already');
+    expect(claimStep({ ...base, existing: { friendGrantedAt: 5 }, codeOwnerUid: null })).toBe('already');
   });
 });
 

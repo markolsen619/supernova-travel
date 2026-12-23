@@ -17,7 +17,7 @@ import {
  * This is the ONLY writer of the `tier` field. firestore.rules explicitly
  * forbids clients from writing it (a client that can set its own tier can
  * grant itself unlimited AI trip generation), and generateTrip.ts reads it to
- * decide whether to enforce the free-tier weekly quota. Without this function
+ * decide whether to enforce the free-tier monthly quota. Without this function
  * every paying customer stays quota-limited server-side.
  *
  * Setup (RevenueCat dashboard -> Integrations -> Webhooks):

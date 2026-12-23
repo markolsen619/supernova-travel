@@ -2,6 +2,19 @@ import { httpsCallable } from 'firebase/functions';
 import { auth, functions } from '@/services/firebase';
 import { revokeAppleSignIn, signOutGoogle } from '@/services/oauth';
 import { logOutRevenueCat } from '@/services/revenuecat';
+import { clearPendingReferral } from '@/services/pendingReferral';
+
+/**
+ * Signs out of Google, RevenueCat and Firebase. Without the first two the next person on this device is silently
+ * signed back in to the same Google account, or inherits these entitlements until their cache expires.
+ *
+ * A referral code still waiting is this person's, so it goes too. Not in the auth listener: that also runs on a
+ * signed-out cold start, where a code from a link must survive until sign-up.
+ */
+export async function signOutOfApp(): Promise<void> {
+  await Promise.allSettled([signOutGoogle(), logOutRevenueCat(), clearPendingReferral()]);
+  await auth.signOut();
+}
 
 /**
  * Permanently deletes the signed-in account (functions/src/deleteAccount.ts),
@@ -34,7 +47,6 @@ export async function deleteAccount(): Promise<'deleted' | 'cancelled'> {
   });
   await fn();
 
-  await Promise.allSettled([signOutGoogle(), logOutRevenueCat()]);
-  await auth.signOut();
+  await signOutOfApp();
   return 'deleted';
 }

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { shouldShowReferralCard } from '@/utils/referral';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
+import { springTo } from '@/constants/motion';
 
 const shownKey = (uid: string) => `referralCardShown:${uid}`;
 
@@ -45,14 +46,31 @@ export function InviteFriendsCard({ isOwner }: { isOwner: boolean }) {
   }, [dismiss]);
 
   const ownCount = ownTrips.filter((t) => t.authorUid === uid).length;
-  if (!shouldShowReferralCard({ isOwner, ownTripCount: ownCount, dismissed })) return null;
+  const visible = shouldShowReferralCard({ isOwner, ownTripCount: ownCount, dismissed });
+
+  const entrance = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!visible) return;
+    entrance.setValue(0);
+    const spring = springTo(entrance, 1);
+    spring.start();
+    return () => spring.stop();
+  }, [visible, entrance]);
+
+  if (!visible) return null;
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder }]}>
+    <Animated.View
+      style={[
+        styles.card,
+        { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder },
+        { opacity: entrance, transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
+      ]}
+    >
       <Gift size={22} color={colors.brand.purple} weight="duotone" />
       <View style={styles.text}>
         <Text style={[styles.title, { color: colors.text.primary }]}>Love it? Invite a friend</Text>
-        <Text style={[styles.sub, { color: colors.text.secondary }]}>You both get a month of Pro.</Text>
+        <Text style={[styles.sub, { color: colors.text.secondary }]}>They get a month of Pro.</Text>
       </View>
       <TouchableOpacity onPress={invite} style={[styles.invite, { borderColor: colors.text.primary }]} accessibilityRole="button">
         <Text style={[styles.inviteText, { color: colors.text.primary }]}>Invite</Text>
@@ -60,7 +78,7 @@ export function InviteFriendsCard({ isOwner }: { isOwner: boolean }) {
       <TouchableOpacity onPress={close} hitSlop={10} style={styles.close} accessibilityLabel="Dismiss" accessibilityRole="button">
         <X size={14} color={colors.text.tertiary} weight="bold" />
       </TouchableOpacity>
-    </View>
+    </Animated.View>
   );
 }
 

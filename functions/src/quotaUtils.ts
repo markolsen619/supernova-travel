@@ -8,8 +8,7 @@
  *
  * Gemini is billed per call, so an uncapped paid tier is an uncapped bill —
  * the one subscriber who generates fifty itineraries a month costs more than
- * they pay. Paid buys a shorter window (weekly rather than monthly), not an
- * unmetered one.
+ * they pay. Paid buys a higher monthly limit, not an unmetered one.
  */
 export const FREE_TIER_MONTHLY_AI_TRIP_LIMIT = 1;
 
@@ -29,9 +28,6 @@ export const FREE_TIER_MONTHLY_AI_TRIP_LIMIT = 1;
  */
 export const PAID_TIER_MONTHLY_FAIR_USE_LIMIT = 30;
 
-/** @deprecated Free tier moved to a monthly window. Kept so an older client
- *  importing it still compiles; read aiTripQuotaPolicy() instead. */
-export const FREE_TIER_WEEKLY_AI_TRIP_LIMIT = 1;
 /** AI import (parseTravelConfirmation) is Pro-only: free accounts get none. */
 export const FREE_TIER_YEARLY_IMPORT_LIMIT = 0;
 
@@ -40,32 +36,7 @@ export function multiCityAllowed(tier: string | null | undefined, additionalDest
   return additionalDestinations === 0 || tier === 'pro' || tier === 'business';
 }
 
-/** Start of the current calendar week (Monday 00:00 UTC) — NOT a rolling 7-day window. */
-export function getWeekStart(): Date {
-  const now = new Date();
-  const day = now.getUTCDay();
-  const diff = now.getUTCDate() - day + (day === 0 ? -6 : 1);
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), diff));
-}
-
-/** Start of next calendar week (Monday 00:00 UTC) — when the weekly quota resets. */
-export function getNextWeekStart(): Date {
-  const weekStart = getWeekStart();
-  return new Date(Date.UTC(
-    weekStart.getUTCFullYear(),
-    weekStart.getUTCMonth(),
-    weekStart.getUTCDate() + 7,
-  ));
-}
-
-/** Firestore field key on usage_quotas/{uid} for the current calendar week, namespaced by feature
- * (e.g. `getWeeklyQuotaKey('ai_trips')` → `"ai_trips_2026-07-27"`). */
-export function getWeeklyQuotaKey(prefix: string): string {
-  return `${prefix}_${getWeekStart().toISOString().split('T')[0]}`;
-}
-
-/** Start of the current calendar year (Jan 1 00:00 UTC) — NOT a rolling 365-day window, same
- * calendar-period-not-rolling-window philosophy as getWeekStart(). */
+/** Start of the current calendar year (Jan 1 00:00 UTC) — NOT a rolling 365-day window. */
 export function getYearStart(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
@@ -136,8 +107,8 @@ const PAID_TIERS = new Set(['pro', 'business']);
  *
  * Both generateTrip (which enforces) and getAiTripQuota (which reports what
  * is left) read this, so the number the UI shows cannot drift from the number
- * the server actually allows — the same reason the weekly key helpers were
- * centralised here originally.
+ * the server actually allows — the same reason the key helpers are
+ * centralised here.
  *
  * Free and paid deliberately use DIFFERENT quota keys rather than sharing a
  * counter with different limits. Upgrading mid-month should not arrive with
