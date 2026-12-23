@@ -7,7 +7,8 @@ import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { PRO_ENTITLEMENT_ID, type RevenueCatSubscriber, tierFromSubscriber } from './tierEvents';
 import {
-  canClaim, firstNameOf, isReferralCode, monthGrantEnd, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, secureRandom, shouldReward,
+  claimStep, firstNameOf, inviterNameOf, isReferralCode, monthGrantEnd, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, rewardNotice,
+  secureRandom, shouldReward,
   REFERRAL_MONTH_MS, REFERRAL_YEARLY_CAP,
 } from './referrals';
 import { isBlockedBetween } from './moderationEvents';
@@ -102,28 +103,29 @@ export const claimReferral = functions.https.onCall({ region: 'us-central1', inv
   const uid = req.auth.uid;
   const code = (req.data as { code?: unknown })?.code;
   if (!isReferralCode(code)) return { status: 'invalid' as const };
-  const codeSnap = await db().doc(`referralCodes/${code}`).get();
-  const referrerUid = (codeSnap.data()?.uid as string | undefined) ?? null;
+  const codeOwnerUid = ((await db().doc(`referralCodes/${code}`).get()).data()?.uid as string | undefined) ?? null;
   const authUser = await admin.auth().getUser(uid);
   const accountAgeMs = Date.now() - Date.parse(authUser.metadata.creationTime);
   const refRef = db().doc(`referrals/${uid}`);
   const existing = (await refRef.get()).data();
+  // Once recorded, the record says who invited them; the code may be gone (the sharer deleted their account).
+  const referrerUid = (existing?.referrerUid as string | undefined) ?? codeOwnerUid;
   const blocked = referrerUid ? await isBlockedBetween(uid, referrerUid).catch(() => false) : false;
-  const inviter = referrerUid ? (await db().doc(`users/${referrerUid}`).get()).data() ?? {} : {};
-  const inviterFirstName = firstNameOf(inviter.fullName ?? inviter.displayName);
+  const step = claimStep({ accountAgeMs, selfUid: uid, codeOwnerUid, blocked, existing });
+  if (step !== 'claim' && step !== 'retry') return { status: step };
+  const inviterFirstName = inviterNameOf((await db().doc(`users/${referrerUid}`).get()).data());
+  const named = inviterFirstName ? { inviterFirstName } : {};
 
-  // A claim already recorded (by this code) whose month never arrived: retry the month (idempotent).
-  if (existing && existing.referrerUid === referrerUid && !existing.friendGrantedAt) {
-    // fall through to the grant below
-  } else {
-    const decision = canClaim({ accountAgeMs, alreadyClaimed: !!existing, selfUid: uid, referrerUid, blocked });
-    if (decision !== 'ok') return { status: decision === 'already' && existing?.referrerUid === referrerUid ? 'already' as const : decision };
-    await db().runTransaction(async (tx) => {
+  if (step === 'claim') {
+    const won = await db().runTransaction(async (tx) => {
       const [mine, priv] = await Promise.all([tx.get(refRef), tx.get(db().doc(`users/${referrerUid}/private/referral`))]);
-      if (mine.exists) return;
+      if (mine.exists) return false;
       tx.set(refRef, { referrerUid, code, joinedAt: admin.firestore.FieldValue.serverTimestamp(), firstTripAt: null, rewardedAt: null, reward: null, friendGrantedAt: null });
       tx.set(db().doc(`users/${referrerUid}/private/referral`), { joined: Number(priv.data()?.joined ?? 0) + 1 }, { merge: true });
+      return true;
     });
+    // Two claims at once (two phones): the one that recorded it gives the month.
+    if (!won) return { status: 'already' as const };
     await stampFunnel(uid, { referredAt: Date.now() });
   }
 
@@ -131,7 +133,7 @@ export const claimReferral = functions.https.onCall({ region: 'us-central1', inv
   if (subscriber && tierFromSubscriber(subscriber, Date.now()) !== 'free') {
     await refRef.update({ friendGrantedAt: 'has_pro' }).catch(() => undefined);
     await rewardIfTripAlready(uid);
-    return { status: 'has_pro' as const, inviterFirstName };
+    return { status: 'has_pro' as const, ...named };
   }
   const endsAtMs = Date.now() + REFERRAL_MONTH_MS;
   try {
@@ -142,7 +144,7 @@ export const claimReferral = functions.https.onCall({ region: 'us-central1', inv
   }
   await refRef.update({ friendGrantedAt: Date.now() });
   await rewardIfTripAlready(uid);
-  return { status: 'granted' as const, inviterFirstName, endsAtMs };
+  return { status: 'granted' as const, ...named, endsAtMs };
 });
 
 /** The claim arrived after the friend's first trip (final review I4: the claim can wait for the clipboard or Play). */
@@ -199,8 +201,7 @@ export async function rewardReferrer(friendUid: string, trip: Record<string, unk
     await refRef.update({ rewardGrantedAt: Date.now() });
     const friend = (await db().doc(`users/${friendUid}`).get()).data() ?? {};
     const friendFirst = firstNameOf(friend.fullName ?? friend.displayName);
-    const body = decided.reward === 'month' ? 'You earned a month of Pro.' : 'Thanks for spreading the word.';
-    const title = `${friendFirst} made their first trip`;
+    const { title, body } = rewardNotice(decided.reward, friendFirst);
     await notifyUser(referrerUid, {
       notification: { type: 'referral_reward', profileUid: referrerUid, title, body },
       push: { title, body },

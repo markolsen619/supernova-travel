@@ -34,6 +34,23 @@ export function canClaim(a: { accountAgeMs: number; alreadyClaimed: boolean; sel
   return 'ok';
 }
 
+/**
+ * What a claimReferral call does next (polish, 2026-12-23): a new claim, another try at a month that was recorded but
+ * never delivered, or a refusal. The retry goes by the friend's own record, so it needs neither a young account nor
+ * the code, which goes when the sharer deletes their account. `blocked` is against whoever invited them.
+ */
+export function claimStep(a: {
+  accountAgeMs: number; selfUid: string; codeOwnerUid: string | null; blocked: boolean;
+  existing: { friendGrantedAt?: unknown } | undefined;
+}): 'claim' | 'retry' | 'not_new' | 'already' | 'invalid' {
+  if (a.existing) {
+    if (a.existing.friendGrantedAt) return 'already';
+    return a.blocked ? 'invalid' : 'retry';
+  }
+  const decision = canClaim({ accountAgeMs: a.accountAgeMs, alreadyClaimed: false, selfUid: a.selfUid, referrerUid: a.codeOwnerUid, blocked: a.blocked });
+  return decision === 'ok' ? 'claim' : decision;
+}
+
 /** Paid = a live Pro entitlement that isn't a promotional grant (RevenueCat promo products start with rc_promo). */
 export function proKind(sub: RevenueCatSubscriber | null | undefined, nowMs: number): { paid: boolean; promoEndMs: number | null } {
   const ent = sub?.entitlements?.[PRO_ENTITLEMENT_ID];
@@ -78,4 +95,20 @@ export function shouldReward(ref: { rewardedAt?: unknown } | undefined, trip: { 
 export function firstNameOf(full: unknown): string {
   const first = typeof full === 'string' ? full.trim().split(/\s+/)[0] : '';
   return first || 'A friend';
+}
+
+/** The inviter's first name for the friend's gift screen; null (a deleted account, no name) lets the app word it. */
+export function inviterNameOf(profile: { fullName?: unknown; displayName?: unknown } | undefined): string | null {
+  const full = profile?.fullName ?? profile?.displayName;
+  return typeof full === 'string' && full.trim() ? firstNameOf(full) : null;
+}
+
+/** The sharer's notification when a friend's first trip is created. */
+export function rewardNotice(reward: 'month' | 'ambassador' | 'capped', friendFirst: string): { title: string; body: string } {
+  const body = {
+    month: 'You earned a month of Pro.',
+    ambassador: 'Thanks for spreading the word.',
+    capped: "They count toward your total. You've earned this year's free months.",
+  }[reward];
+  return { title: `${friendFirst} made their first trip`, body };
 }

@@ -119,3 +119,52 @@ describe('final review fixes: stacking from one stored base, deleted sharers', (
     expect(rewardFor({ paid: false, earnedThisYear: null, nowYear: 2026, referrerExists: true })).toBe('month');
   });
 });
+
+import { claimStep, inviterNameOf, rewardNotice } from '../../functions/src/referrals';
+
+describe('claimStep (polish 2026-12-23): claim, retry the undelivered month, or refuse', () => {
+  const base = { accountAgeMs: DAY, selfUid: 'me', codeOwnerUid: 'mark', blocked: false, existing: undefined };
+  const undelivered = { referrerUid: 'mark', friendGrantedAt: null };
+  it('nothing recorded yet: the same answers as canClaim', () => {
+    expect(claimStep(base)).toBe('claim');
+    expect(claimStep({ ...base, accountAgeMs: CLAIM_MAX_AGE_MS + 1 })).toBe('not_new');
+    expect(claimStep({ ...base, codeOwnerUid: null })).toBe('invalid');
+    expect(claimStep({ ...base, blocked: true })).toBe('invalid');
+  });
+  it('recorded but the month never arrived: retry, however old the account is by now', () => {
+    expect(claimStep({ ...base, existing: undelivered })).toBe('retry');
+    expect(claimStep({ ...base, existing: undelivered, accountAgeMs: CLAIM_MAX_AGE_MS * 5 })).toBe('retry');
+  });
+  it('retries even when the sharer has deleted their account and the code is gone', () => {
+    expect(claimStep({ ...base, existing: undelivered, codeOwnerUid: null })).toBe('retry');
+  });
+  it('a block made since the claim stops the retry', () => {
+    expect(claimStep({ ...base, existing: undelivered, blocked: true })).toBe('invalid');
+  });
+  it('already delivered (a month, or they had Pro): already', () => {
+    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 5 } })).toBe('already');
+    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 'has_pro' } })).toBe('already');
+    expect(claimStep({ ...base, existing: { referrerUid: 'mark', friendGrantedAt: 5 }, codeOwnerUid: null })).toBe('already');
+  });
+});
+
+describe('inviterNameOf', () => {
+  it('a first name, or null when there is none to show', () => {
+    expect(inviterNameOf({ fullName: 'Mark Olsen' })).toBe('Mark');
+    expect(inviterNameOf({ displayName: 'Ana' })).toBe('Ana');
+    expect(inviterNameOf({ fullName: '  ' })).toBeNull();
+    expect(inviterNameOf(undefined)).toBeNull();
+  });
+});
+
+describe('rewardNotice', () => {
+  it('says what the sharer got', () => {
+    expect(rewardNotice('month', 'Ana')).toEqual({ title: 'Ana made their first trip', body: 'You earned a month of Pro.' });
+    expect(rewardNotice('ambassador', 'Ana').body).toBe('Thanks for spreading the word.');
+  });
+  it('capped: the friend still counts, the free months are used up', () => {
+    expect(rewardNotice('capped', 'Ana')).toEqual({
+      title: 'Ana made their first trip', body: "They count toward your total. You've earned this year's free months.",
+    });
+  });
+});
