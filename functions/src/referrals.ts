@@ -46,7 +46,9 @@ export function proKind(sub: RevenueCatSubscriber | null | undefined, nowMs: num
   return { paid: true, promoEndMs: null };
 }
 
-export function rewardFor(a: { paid: boolean; earnedThisYear: { year: number; count: number } | null; nowYear: number }): 'month' | 'ambassador' | 'capped' {
+export function rewardFor(a: { paid: boolean; earnedThisYear: { year: number; count: number } | null; nowYear: number; referrerExists?: boolean }): 'month' | 'ambassador' | 'capped' | 'none' {
+  // A sharer who deleted their account earns nothing — rewarding would recreate their data (final review I3).
+  if (a.referrerExists === false) return 'none';
   if (a.paid) return 'ambassador';
   const count = a.earnedThisYear && a.earnedThisYear.year === a.nowYear ? a.earnedThisYear.count : 0;
   return count >= REFERRAL_YEARLY_CAP ? 'capped' : 'month';
@@ -58,6 +60,15 @@ export function nextEarned(prev: { year: number; count: number } | null, nowYear
 
 export function stackedEndMs(currentPromoEndMs: number | null, nowMs: number): number {
   return Math.max(currentPromoEndMs ?? 0, nowMs) + REFERRAL_MONTH_MS;
+}
+
+/**
+ * The end of the next free month (final review I1): stacked after the latest of the end we stored for the last
+ * month we granted and what RevenueCat says now. The stored end is decided inside the transaction, so two friends'
+ * trips at the same moment give two months back to back even though both read RevenueCat before either granted.
+ */
+export function monthGrantEnd(storedEndMs: number | null, rcPromoEndMs: number | null, nowMs: number): number {
+  return stackedEndMs(Math.max(storedEndMs ?? 0, rcPromoEndMs ?? 0) || null, nowMs);
 }
 
 export function shouldReward(ref: { rewardedAt?: unknown } | undefined, trip: { isEditorial?: unknown }): boolean {

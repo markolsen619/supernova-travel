@@ -15,3 +15,11 @@ describe('referralPageHtml', () => {
     expect(generic).not.toContain('referrer=ref');
   });
 });
+
+describe('final review I6: a way back in after a lost clipboard read', () => {
+  it('offers Open in Supernova with the app link', () => {
+    const html = referralPageHtml({ inviterFirstName: 'Mark', code: 'abcdefgh' });
+    expect(html).toContain('href="supernova://r/abcdefgh"');
+    expect(html).toContain('Open in Supernova');
+  });
+});

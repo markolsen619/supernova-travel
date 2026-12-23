@@ -1,17 +1,15 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { UsersThree } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { useReferral } from '@/hooks/useReferral';
-import { useAuthStore } from '@/stores/useAuthStore';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { referralCounterLine } from '@/utils/referral';
-import { isPaidTier } from '@/utils/proFeatures';
+import { inviteScreenState, pitchIsPaid, referralCounterLine } from '@/utils/referral';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
@@ -22,9 +20,14 @@ import { SPRING } from '@/constants/motion';
  */
 export default function InviteScreen() {
   const { colors } = useTheme();
-  const { data, isLoading, share } = useReferral();
-  const tier = useAuthStore((s) => s.tier);
-  const paying = isPaidTier(tier) || data?.ambassador === true;
+  const { data, isLoading, isError, refetch, share } = useReferral();
+  // The server's paid flag, not the app's tier: a free month makes the tier 'pro' (final review I5).
+  const paying = pitchIsPaid({ serverPaid: data?.paid, ambassador: data?.ambassador === true });
+  const state = inviteScreenState({ isLoading, isError, hasData: !!data });
+  const retry = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void refetch();
+  }, [refetch]);
   const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -54,7 +57,14 @@ export default function InviteScreen() {
 
           <View style={[styles.card, card]}>
             <Text style={[styles.cardEyebrow, { color: colors.text.tertiary }]}>YOUR LINK</Text>
-            {isLoading || !data ? (
+            {state === 'error' ? (
+              <View style={styles.linkRow}>
+                <Text style={[styles.errorText, { color: colors.text.secondary }]}>Couldn&apos;t load your link. Check your connection and try again.</Text>
+                <TouchableOpacity onPress={retry} style={styles.retry} accessibilityRole="button" accessibilityLabel="Try again">
+                  <Text style={[styles.retryText, { color: colors.text.primary }]}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : state === 'loading' || !data ? (
               <View style={[styles.skeleton, { backgroundColor: colors.background.cardBorder }]} accessibilityLabel="Loading your link" />
             ) : (
               <View style={styles.linkRow}>
@@ -105,4 +115,7 @@ const styles = StyleSheet.create({
   counter: { gap: Spacing['1'], alignItems: 'center' },
   counterText: { fontSize: FontSize.base, fontWeight: FontWeight.medium, textAlign: 'center' },
   note: { fontSize: FontSize.sm, textAlign: 'center' },
+  errorText: { flex: 1, fontSize: FontSize.sm, lineHeight: 20 },
+  retry: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
+  retryText: { fontSize: FontSize.sm, fontWeight: FontWeight.semiBold },
 });

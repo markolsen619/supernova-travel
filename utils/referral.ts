@@ -37,3 +37,15 @@ export function shouldShowReferralCard(a: { isOwner: boolean; ownTripCount: numb
 }
 
 export const REFERRAL_SHARE_MESSAGE = (url: string) => `I plan my trips with Supernova. Join with my link and get a month of Pro free: ${url}`;
+
+/** Whether the Invite screen pitches the badge (final review I5): the server's paid flag, never the app's tier —
+ *  a free month makes the tier 'pro' while the server still pays months. Unknown → only the badge proves paying. */
+export function pitchIsPaid(a: { serverPaid: boolean | null | undefined; ambassador: boolean }): boolean {
+  return typeof a.serverPaid === 'boolean' ? a.serverPaid : a.ambassador;
+}
+
+/** Loading, a failed load (offline / unavailable — say so, with Retry), or ready. */
+export function inviteScreenState(a: { isLoading: boolean; isError: boolean; hasData: boolean }): 'loading' | 'error' | 'ready' {
+  if (a.hasData) return 'ready';
+  return a.isError && !a.isLoading ? 'error' : 'loading';
+}

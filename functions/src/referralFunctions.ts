@@ -7,8 +7,8 @@ import * as functions from 'firebase-functions/v2';
 import * as admin from 'firebase-admin';
 import { PRO_ENTITLEMENT_ID, type RevenueCatSubscriber, tierFromSubscriber } from './tierEvents';
 import {
-  canClaim, firstNameOf, isReferralCode, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, secureRandom, shouldReward,
-  stackedEndMs, REFERRAL_MONTH_MS, REFERRAL_YEARLY_CAP,
+  canClaim, firstNameOf, isReferralCode, monthGrantEnd, newReferralCode, nextEarned, proKind, referralUrl, rewardFor, secureRandom, shouldReward,
+  REFERRAL_MONTH_MS, REFERRAL_YEARLY_CAP,
 } from './referrals';
 import { isBlockedBetween } from './moderationEvents';
 import { notifyUser } from './notify';
@@ -63,14 +63,38 @@ export const getReferralCode = functions.https.onCall({ region: 'us-central1', i
   const user = (await db().doc(`users/${uid}`).get()).data() ?? {};
   const earned = priv.earnedThisYear as { year: number; count: number } | undefined;
   const nowYear = new Date().getUTCFullYear();
+  const subscriber = await rc(uid).catch(() => null);
+  await regrantUndelivered(uid, priv, subscriber);
   return {
     code: priv.code as string, url: referralUrl(priv.code as string),
     joined: Number(priv.joined ?? 0), earnedMonths: Number(priv.earnedMonths ?? 0),
     earnedThisYear: earned && earned.year === nowYear ? earned.count : 0,
     capped: !!earned && earned.year === nowYear && earned.count >= REFERRAL_YEARLY_CAP,
     ambassador: user.ambassador === true,
+    // Whether the sharer genuinely pays (subscription or lifetime, not promotional Pro): decides the screen's pitch
+    // (final review I5 — the app's tier is 'pro' during a free month too). Unknown when RevenueCat can't be read.
+    paid: subscriber ? proKind(subscriber, Date.now()).paid : null,
   };
 });
+
+/**
+ * A month earned but not yet in RevenueCat (the grant failed after the reward was recorded — final review I2):
+ * grant the stored end again. The end is absolute, so granting it twice is harmless.
+ */
+async function regrantUndelivered(uid: string, priv: Record<string, unknown>, subscriber: RevenueCatSubscriber | null): Promise<void> {
+  try {
+    const owed = await db().collection('referrals')
+      .where('referrerUid', '==', uid).where('reward', '==', 'month').where('rewardGrantedAt', '==', null).limit(20).get();
+    if (owed.empty || typeof priv.promoEndMs !== 'number') return;
+    const current = subscriber ? proKind(subscriber, Date.now()).promoEndMs : null;
+    if (current === null || current < priv.promoEndMs) await grantPromo(uid, priv.promoEndMs);
+    const batch = db().batch();
+    owed.docs.forEach((d) => batch.update(d.ref, { rewardGrantedAt: Date.now() }));
+    await batch.commit();
+  } catch (error) {
+    functions.logger.warn('[getReferralCode] regrant failed', { uid, error: String(error).slice(0, 160) });
+  }
+}
 
 export const claimReferral = functions.https.onCall({ region: 'us-central1', invoker: 'public' }, async (req) => {
   if (!req.auth) throw new functions.https.HttpsError('unauthenticated', 'Sign in first');
@@ -106,6 +130,7 @@ export const claimReferral = functions.https.onCall({ region: 'us-central1', inv
   const subscriber = await rc(uid).catch(() => null);
   if (subscriber && tierFromSubscriber(subscriber, Date.now()) !== 'free') {
     await refRef.update({ friendGrantedAt: 'has_pro' }).catch(() => undefined);
+    await rewardIfTripAlready(uid);
     return { status: 'has_pro' as const, inviterFirstName };
   }
   const endsAtMs = Date.now() + REFERRAL_MONTH_MS;
@@ -116,8 +141,15 @@ export const claimReferral = functions.https.onCall({ region: 'us-central1', inv
     throw new functions.https.HttpsError('unavailable', "Couldn't add your month yet. It'll try again next time");
   }
   await refRef.update({ friendGrantedAt: Date.now() });
+  await rewardIfTripAlready(uid);
   return { status: 'granted' as const, inviterFirstName, endsAtMs };
 });
+
+/** The claim arrived after the friend's first trip (final review I4: the claim can wait for the clipboard or Play). */
+async function rewardIfTripAlready(friendUid: string): Promise<void> {
+  const funnel = (await db().doc(`funnel/${friendUid}`).get().catch(() => null))?.data();
+  if (funnel?.firstTripAt) await rewardReferrer(friendUid, {});
+}
 
 export async function rewardReferrer(friendUid: string, trip: Record<string, unknown>): Promise<void> {
   try {
@@ -125,31 +157,49 @@ export async function rewardReferrer(friendUid: string, trip: Record<string, unk
     const ref = (await refRef.get()).data();
     if (!shouldReward(ref, trip)) return;
     const referrerUid = ref!.referrerUid as string;
+    const userRef = db().doc(`users/${referrerUid}`);
     const privRef = db().doc(`users/${referrerUid}/private/referral`);
-    const sub = await rc(referrerUid).catch(() => null);
+    // No catch: when RevenueCat can't be read we can't tell paid from free, so the record stays unrewarded and the
+    // friend's next trip tries again (final review I2a). A deleted sharer is settled below, before this matters.
+    const sub = (await userRef.get()).exists ? await rc(referrerUid) : null;
     const kind = proKind(sub, Date.now());
     const nowYear = new Date().getUTCFullYear();
-    // Claim the reward in a transaction so two trips created at once can't pay twice.
-    const reward = await db().runTransaction(async (tx) => {
-      const [r, p] = await Promise.all([tx.get(refRef), tx.get(privRef)]);
+    // Claim the reward in a transaction so two trips created at once can't pay twice; the month's end is decided
+    // here from the stored end of the last month granted, so two friends at once give two months, not one (I1).
+    const decided = await db().runTransaction(async (tx) => {
+      const [r, p, u] = await Promise.all([tx.get(refRef), tx.get(privRef), tx.get(userRef)]);
       if (!shouldReward(r.data(), trip)) return null;
       const earned = (p.data()?.earnedThisYear as { year: number; count: number } | undefined) ?? null;
-      const decided = rewardFor({ paid: kind.paid, earnedThisYear: earned, nowYear });
-      tx.update(refRef, { firstTripAt: Date.now(), rewardedAt: Date.now(), reward: decided });
-      if (decided === 'month') {
-        tx.set(privRef, { earnedMonths: Number(p.data()?.earnedMonths ?? 0) + 1, earnedThisYear: nextEarned(earned, nowYear) }, { merge: true });
+      const reward = rewardFor({ paid: kind.paid, earnedThisYear: earned, nowYear, referrerExists: u.exists });
+      if (reward === 'none') {
+        // A deleted sharer: settle the record without writing anything under their uid (final review I3).
+        tx.update(refRef, { firstTripAt: Date.now(), rewardedAt: Date.now(), reward: null, referrerGone: true });
+        return null;
       }
-      if (decided === 'ambassador') tx.update(db().doc(`users/${referrerUid}`), { ambassador: true });
-      return decided;
+      const endMs = reward === 'month'
+        ? monthGrantEnd(typeof p.data()?.promoEndMs === 'number' ? p.data()!.promoEndMs : null, kind.promoEndMs, Date.now())
+        : null;
+      tx.update(refRef, { firstTripAt: Date.now(), rewardedAt: Date.now(), reward, rewardGrantedAt: null });
+      if (reward === 'month') {
+        tx.set(privRef, { earnedMonths: Number(p.data()?.earnedMonths ?? 0) + 1, earnedThisYear: nextEarned(earned, nowYear), promoEndMs: endMs }, { merge: true });
+      }
+      if (reward === 'ambassador') tx.update(userRef, { ambassador: true });
+      return { reward, endMs };
     });
-    if (!reward) return;
-    if (reward === 'month') {
-      await grantPromo(referrerUid, stackedEndMs(kind.promoEndMs, Date.now())).catch((error) =>
-        functions.logger.error('[rewardReferrer] grant failed', { referrerUid, error: String(error).slice(0, 160) }));
+    if (!decided) return;
+    if (decided.reward === 'month') {
+      try {
+        await grantPromo(referrerUid, decided.endMs!);
+      } catch (error) {
+        // Left with rewardGrantedAt null: getReferralCode grants it again when the sharer opens Invite friends (I2b).
+        functions.logger.error('[rewardReferrer] grant failed', { referrerUid, error: String(error).slice(0, 160) });
+        return;
+      }
     }
+    await refRef.update({ rewardGrantedAt: Date.now() });
     const friend = (await db().doc(`users/${friendUid}`).get()).data() ?? {};
     const friendFirst = firstNameOf(friend.fullName ?? friend.displayName);
-    const body = reward === 'month' ? 'You earned a month of Pro.' : reward === 'ambassador' ? 'Thanks for spreading the word.' : 'Thanks for spreading the word.';
+    const body = decided.reward === 'month' ? 'You earned a month of Pro.' : 'Thanks for spreading the word.';
     const title = `${friendFirst} made their first trip`;
     await notifyUser(referrerUid, {
       notification: { type: 'referral_reward', profileUid: referrerUid, title, body },

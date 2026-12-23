@@ -100,3 +100,22 @@ describe('secureRandom (security review: codes must not be guessable)', () => {
     codes.forEach((c) => expect(isReferralCode(c)).toBe(true));
   });
 });
+
+import { monthGrantEnd } from '../../functions/src/referrals';
+
+describe('final review fixes: stacking from one stored base, deleted sharers', () => {
+  it('monthGrantEnd: two months in a row never overlap, whatever RevenueCat says meanwhile', () => {
+    const first = monthGrantEnd(null, NOW + 10 * DAY, NOW);
+    expect(first).toBe(NOW + 10 * DAY + REFERRAL_MONTH_MS);
+    // The second friend's run reads the same stale RevenueCat end — the stored end from the first wins.
+    expect(monthGrantEnd(first, NOW + 10 * DAY, NOW)).toBe(first + REFERRAL_MONTH_MS);
+    // A stored end long past starts again from now; a later RevenueCat end (a manual gift) is respected.
+    expect(monthGrantEnd(NOW - 5 * DAY, null, NOW)).toBe(NOW + REFERRAL_MONTH_MS);
+    expect(monthGrantEnd(NOW + DAY, NOW + 50 * DAY, NOW)).toBe(NOW + 50 * DAY + REFERRAL_MONTH_MS);
+  });
+  it('rewardFor: a sharer whose account is gone earns nothing', () => {
+    expect(rewardFor({ paid: false, earnedThisYear: null, nowYear: 2026, referrerExists: false })).toBe('none');
+    expect(rewardFor({ paid: true, earnedThisYear: null, nowYear: 2026, referrerExists: false })).toBe('none');
+    expect(rewardFor({ paid: false, earnedThisYear: null, nowYear: 2026, referrerExists: true })).toBe('month');
+  });
+});

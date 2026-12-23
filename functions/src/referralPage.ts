@@ -24,9 +24,10 @@ export function referralPageHtml(a: { inviterFirstName: string | null; code: str
 <p class="eyebrow">A GIFT FROM A FRIEND</p>
 <h1>${who} invited you to Supernova</h1>
 <p class="lede">Join and get a month of Pro free. Plan trips your way or with AI, and keep all your bookings in one place.</p>
+<a class="cta" href="supernova://r/${escapeHtml(a.code)}">Open in Supernova</a>
 <a class="store" data-copy="${escapeHtml(url)}" href="${APP_STORE_URL}">Download on the App Store</a>
 <a class="store" href="${escapeHtml(`${PLAY_URL}&referrer=ref%3D${a.code}`)}">Get it on Google Play</a>
-<p class="note">Install Supernova and sign up, and your free month is added.</p>
+<p class="note">Install Supernova and sign up, and your free month is added. Already have it? Open in Supernova.</p>
 <script>
 // The App Store can't carry the invite through an install: copy the link so the new app can find it after sign-up.
 document.querySelectorAll('[data-copy]').forEach(function (a) {

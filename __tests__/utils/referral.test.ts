@@ -41,3 +41,22 @@ describe('copy and card', () => {
     expect(REFERRAL_SHARE_MESSAGE('https://supernovatravel.xyz/r/abcdefgh')).toBe('I plan my trips with Supernova. Join with my link and get a month of Pro free: https://supernovatravel.xyz/r/abcdefgh');
   });
 });
+
+import { pitchIsPaid, inviteScreenState } from '@/utils/referral';
+
+describe('final review fixes (app)', () => {
+  it('pitchIsPaid: the server decides; a free month (tier pro) still gets the month pitch', () => {
+    expect(pitchIsPaid({ serverPaid: false, ambassador: false })).toBe(false);
+    expect(pitchIsPaid({ serverPaid: true, ambassador: false })).toBe(true);
+    // RevenueCat unreadable: only the badge proves paying.
+    expect(pitchIsPaid({ serverPaid: null, ambassador: true })).toBe(true);
+    expect(pitchIsPaid({ serverPaid: null, ambassador: false })).toBe(false);
+    expect(pitchIsPaid({ serverPaid: undefined, ambassador: false })).toBe(false);
+  });
+  it('inviteScreenState: a failed load says so instead of loading forever', () => {
+    expect(inviteScreenState({ isLoading: true, isError: false, hasData: false })).toBe('loading');
+    expect(inviteScreenState({ isLoading: false, isError: true, hasData: false })).toBe('error');
+    expect(inviteScreenState({ isLoading: false, isError: false, hasData: true })).toBe('ready');
+    expect(inviteScreenState({ isLoading: false, isError: true, hasData: true })).toBe('ready');
+  });
+});

@@ -53,7 +53,8 @@
         ]
       },
       "associatedDomains": [
-        "applinks:supernova-a2125.web.app"
+        "applinks:supernova-a2125.web.app",
+        "applinks:supernovatravel.xyz"
       ],
       "appleTeamId": "R47484PAGA",
       "entitlements": {

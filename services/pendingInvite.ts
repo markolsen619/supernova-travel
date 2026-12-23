@@ -57,3 +57,23 @@ export async function inviteFromClipboardOnce(uid: string, createdAtMs: number |
     return null;
   }
 }
+
+const linkReads = new Map<string, Promise<string | null>>();
+
+/**
+ * The one read of waiting links for an account — Play's install referrer, a link saved while signed out, then the
+ * clipboard — shared by the trip-invite claim and the referral claim, so the referral claim waits until these reads
+ * are really done rather than guessing with a timer (final review I4: iOS's paste question can take any time).
+ * Resolves with a waiting trip-invite token; a referral code found on the way is saved as pending.
+ */
+export function readWaitingLinksOnce(uid: string, createdAtMs: number | null): Promise<string | null> {
+  let reads = linkReads.get(uid);
+  if (!reads) {
+    reads = (async () => {
+      await checkInstallReferrerOnce();
+      return (await readPendingInvite()) ?? (await inviteFromClipboardOnce(uid, createdAtMs));
+    })();
+    linkReads.set(uid, reads);
+  }
+  return reads;
+}
