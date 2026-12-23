@@ -8,6 +8,8 @@ export type FunnelDoc = {
   signedUpAt?: number; platform?: 'ios' | 'android' | 'unknown'; method?: 'password' | 'google' | 'apple' | 'unknown';
   tabsAt?: number; firstTripAt?: number; firstTripKind?: TripKind; invitedAt?: number;
   paywallAt?: number; paywallFrom?: PaywallFrom; trialAt?: number; paidAt?: number; convertedAt?: number;
+  /** Joined through a friend's invite link (referral program, 2026-12-22). */
+  referredAt?: number;
 };
 
 export const CALLABLE_STEPS = ['signed_up_meta', 'tabs', 'paywall'] as const;

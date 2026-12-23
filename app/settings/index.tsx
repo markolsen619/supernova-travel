@@ -10,11 +10,11 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { crashReportingOn, sendTestCrash } from '@/services/crashReporting';
 import * as WebBrowser from 'expo-web-browser';
-import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank } from 'phosphor-react-native';
+import { X, UserCircle, LockSimple, Sparkle, Ticket, BellSimple, CalendarBlank, Gift } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { CancelReasonSheet } from '@/components/settings/CancelReasonSheet';
@@ -27,9 +27,8 @@ import * as Application from 'expo-application';
 import { appVersionLabel } from '@/utils/appVersion';
 import { pushPermission, requestPushNow } from '@/services/push';
 import { notificationSettingAction, type PushPermission } from '@/utils/pushIntro';
-import { auth } from '@/services/firebase';
-import { signOutGoogle } from '@/services/oauth';
-import { logOutRevenueCat, presentOfferCodeSheet } from '@/services/revenuecat';
+import { signOutOfApp } from '@/services/account';
+import { presentOfferCodeSheet } from '@/services/revenuecat';
 import { presentCustomerCenter } from '@/services/revenuecatUI';
 import Constants from 'expo-constants';
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '@/constants/legal';
@@ -86,13 +85,7 @@ export default function SettingsScreen() {
         text: 'Sign out',
         style: 'destructive',
         onPress: () => {
-          // Release the native Google session too — otherwise the SDK
-          // silently re-authorizes the same account on the next sign-in.
-          // Same reasoning for RevenueCat: without logOut the next user on
-          // this device inherits these entitlements until its cache expires.
-          Promise.allSettled([signOutGoogle(), logOutRevenueCat()]).finally(() =>
-            auth.signOut(),
-          );
+          void signOutOfApp();
         },
       },
     ]);
@@ -115,6 +108,11 @@ export default function SettingsScreen() {
   const [cancelVisible, setCancelVisible] = useState(false);
   const [calendarVisible, setCalendarVisible] = useState(false);
   const { token: calendarToken } = useCalendarFeed();
+  // Referral program (2026-12-22): Invite friends — give a month, get a month.
+  const openInvite = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/invite' as Href);
+  }, []);
   const openCalendar = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCalendarVisible(true);
@@ -238,6 +236,12 @@ export default function SettingsScreen() {
             label="Privacy"
             icon={LockSimple}
             onPress={() => router.push('/settings/privacy')}
+            showDivider
+          />
+          <SettingsRow
+            label="Invite friends"
+            icon={Gift}
+            onPress={openInvite}
             showDivider
           />
           <SettingsRow

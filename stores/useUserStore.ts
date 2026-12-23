@@ -12,6 +12,8 @@ interface UserProfile {
   createdAt: string;
   /** settings.privacy — 'private' makes this a private account. */
   settings?: { privacy?: 'public' | 'private'; showOnGlobe?: boolean };
+  /** Referral program: server-set badge (functions/src/referralFunctions.ts). */
+  ambassador?: boolean;
 }
 
 interface UserState {

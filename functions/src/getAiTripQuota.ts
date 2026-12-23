@@ -34,8 +34,8 @@ export const getAiTripQuota = functions.https.onCall(
     const userDoc = await db.doc(`users/${uid}`).get();
     const tier = (userDoc.data()?.tier ?? 'free') as AiTripQuotaResponse['tier'];
 
-    // No unlimited branch any more: paid is metered too, just on a weekly
-    // window instead of a monthly one. Same policy object generateTrip
+    // No unlimited branch any more: paid is metered too, by the
+    // month like free, with a higher limit. Same policy object generateTrip
     // enforces with, so these two can't disagree.
     const policy = aiTripQuotaPolicy(tier);
     const quotaDoc = await db.doc(`usage_quotas/${uid}`).get();

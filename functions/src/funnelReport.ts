@@ -5,7 +5,7 @@
 import type { FunnelDoc } from './funnel';
 
 const DAY = 86_400_000;
-const STEPS = [['tabs', 'tabsAt'], ['firstTrip', 'firstTripAt'], ['invited', 'invitedAt'], ['paywall', 'paywallAt'],
+const STEPS = [['referred', 'referredAt'], ['tabs', 'tabsAt'], ['firstTrip', 'firstTripAt'], ['invited', 'invitedAt'], ['paywall', 'paywallAt'],
   ['trial', 'trialAt'], ['paid', 'paidAt'], ['converted', 'convertedAt']] as const;
 type StepName = typeof STEPS[number][0];
 export type FunnelRow = { week: string; platform: string; signedUp: number; medianDaysToTrip: number | null } & Record<StepName, number>;
@@ -33,7 +33,7 @@ export function funnelRows(docs: { uid: string; data: FunnelDoc }[], exclude: Se
       const key = `${week}|${platform}`;
       let g = groups.get(key);
       if (!g) {
-        g = { week, platform, signedUp: 0, tabs: 0, firstTrip: 0, invited: 0, paywall: 0, trial: 0, paid: 0, converted: 0, medianDaysToTrip: null, days: [] };
+        g = { week, platform, signedUp: 0, referred: 0, tabs: 0, firstTrip: 0, invited: 0, paywall: 0, trial: 0, paid: 0, converted: 0, medianDaysToTrip: null, days: [] };
         groups.set(key, g);
       }
       g.signedUp++;
@@ -49,7 +49,7 @@ export function funnelRows(docs: { uid: string; data: FunnelDoc }[], exclude: Se
 
 export function formatReport(rows: FunnelRow[]): string {
   const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '-');
-  const steps: StepName[] = ['tabs', 'firstTrip', 'invited', 'paywall', 'trial', 'paid', 'converted'];
+  const steps: StepName[] = ['referred', 'tabs', 'firstTrip', 'invited', 'paywall', 'trial', 'paid', 'converted'];
   const head = ['week      ', 'platform', 'signups', ...steps.map((s) => s.padStart(10)), 'days→trip'].join(' ');
   const lines = rows.map((r) => [r.week, r.platform.padEnd(8), String(r.signedUp).padStart(7),
     ...steps.map((k) => `${r[k]} ${pct(r[k], r.signedUp)}`.padStart(10)),

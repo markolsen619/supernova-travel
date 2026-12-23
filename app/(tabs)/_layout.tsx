@@ -1,4 +1,5 @@
 import { useRef, useEffect, useCallback } from 'react';
+import { useReferralClaim } from '@/hooks/useReferralClaim';
 import { recordFunnelStep } from '@/services/funnel';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Tabs } from 'expo-router';
@@ -139,6 +140,8 @@ export default function TabLayout() {
   // Offline trips: while online, quietly keep your trips' details on the phone.
   useOfflinePrefetch();
   usePendingInviteClaim();
+  // A waiting referral code is claimed after the trip-invite claim has read the clipboard / Play referrer.
+  useReferralClaim();
   usePendingShareOpener();
   useFlightLiveActivity();
   // The Home Screen widget's next 48 hours (spec 2026-11-12).

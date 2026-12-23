@@ -50,7 +50,7 @@ service cloud.firestore {
     // cursor into the future would freeze its tier against every later
     // expiry, refund, and reconcile — Pro forever after cancelling.
     function serverTierFields() {
-      return ['tier', 'tierEventTimestampMs', 'tierEventId', 'tierUpdatedAt', 'tierReconciledAtMs'];
+      return ['tier', 'tierEventTimestampMs', 'tierEventId', 'tierUpdatedAt', 'tierReconciledAtMs', 'ambassador'];
     }
 
     // Following someone means updating THEIR followersCount, in the same
@@ -681,6 +681,10 @@ service cloud.firestore {
       allow read: if isAuthed();
       allow write: if false;
     }
+
+    // Referral program (functions/src/referralFunctions.ts): server-only.
+    match /referralCodes/{code} { allow read, write: if false; }
+    match /referrals/{uid} { allow read, write: if false; }
 
     // Funnel milestones (functions/src/funnelFunctions.ts): server-only, first-party analytics.
     match /funnel/{uid} {

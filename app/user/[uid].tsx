@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
+import { AmbassadorBadge } from '@/components/profile/AmbassadorBadge';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { MapPin, Bag, ArrowLeft, UserCircle, ChatCircleDots, DotsThree, Prohibit, LockSimple, Suitcase } from 'phosphor-react-native';
@@ -268,6 +269,7 @@ export default function UserProfileScreen() {
           >
             {profile.fullName}
           </Text>
+          {profile.ambassador ? <AmbassadorBadge /> : null}
 
           <Text style={{ color: colors.text.tertiary, fontSize: FontSize.sm }}>
             @{profile.username}

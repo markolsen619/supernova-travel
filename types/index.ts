@@ -25,6 +25,8 @@ export interface UserProfile {
   createdAt: string;
   /** settings.privacy 'private' = a private account (utils/privacy). Absent on profiles built before it. */
   settings?: { privacy?: 'public' | 'private'; showOnGlobe?: boolean };
+  /** Server-set when a paying member's invited friend made a first trip (referral program, functions/src/referralFunctions.ts). */
+  ambassador?: boolean;
   /** Set (client-writable, like every UserProfile field except `tier`) when
    * the Messages tab in app/notifications.tsx gains focus — the coarse
    * signal behind the heart icon's badge dot for new DMs. Per-thread read

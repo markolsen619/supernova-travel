@@ -2,6 +2,7 @@
  * Trip invite links on the phone (spec 2026-10-30-trip-invite-links-design.md): which strings are our invite
  * links, the Play install referrer, when to offer Paste, and whether a claimed invite joins at once. Pure.
  */
+import { parseInstallReferrerAll } from '@/utils/referral';
 const WEB = /https:\/\/supernova-a2125\.web\.app\/join\/([a-z0-9]{16})(?=$|[/?#\s])/;
 const APP = /supernova:\/\/join\/([a-z0-9]{16})(?=$|[/?#\s])/;
 const TOKEN = /^[a-z0-9]{16}$/;
@@ -13,14 +14,9 @@ export function parseInviteToken(text: string | null | undefined): string | null
 }
 
 export function parseInstallReferrer(ref: string | null | undefined): string | null {
-  if (!ref) return null;
-  let decoded = ref;
-  try { decoded = decodeURIComponent(ref); } catch { /* keep raw */ }
-  for (const pair of decoded.split('&')) {
-    const [k, v] = pair.split('=');
-    if (k === 'invite' && v && TOKEN.test(v)) return v;
-  }
-  return null;
+  // One Play referrer can carry a trip invite or a referral code (utils/referral); this reads the invite.
+  const { invite } = parseInstallReferrerAll(ref);
+  return invite && TOKEN.test(invite) ? invite : null;
 }
 
 /**

@@ -61,3 +61,21 @@ describe('inviteFromClipboardOnce (owner, 2026-10-31: iPhone picks up the link t
     expect(mockClip.getStringAsync).toHaveBeenCalledTimes(1);
   });
 });
+
+import { readWaitingLinksOnce } from '@/services/pendingInvite';
+import { readPendingReferral } from '@/services/pendingReferral';
+
+describe('readWaitingLinksOnce (final review I4: the referral claim waits for the reads, not a timer)', () => {
+  it('one shared read per account; a slow Play referrer still lands before the promise settles', async () => {
+    mockPlatform.OS = 'android';
+    let release: (v: string) => void = () => undefined;
+    mockReferrer.mockReturnValueOnce(new Promise<string>((r) => { release = r; }));
+    const a = readWaitingLinksOnce('u1', Date.now());
+    const b = readWaitingLinksOnce('u1', Date.now());
+    expect(b).toBe(a);
+    setTimeout(() => release('ref=abcdefgh'), 3000 / 100);
+    await a;
+    expect(await readPendingReferral()).toBe('abcdefgh');
+    expect(mockReferrer).toHaveBeenCalledTimes(1);
+  });
+});

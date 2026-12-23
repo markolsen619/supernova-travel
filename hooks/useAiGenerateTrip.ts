@@ -56,12 +56,12 @@ export function useAiGenerateTrip() {
       if (uid) {
         queryClient.invalidateQueries({ queryKey: ['trips', uid] });
         // Keep the "remaining generations" display in sync — a successful
-        // generation just consumed this week's quota server-side.
+        // generation just consumed this month's quota server-side.
         queryClient.invalidateQueries({ queryKey: ['aiTripQuota', uid] });
       }
     },
     onError: (error: unknown) => {
-      // resource-exhausted means the free tier's weekly quota is used up
+      // resource-exhausted means the free tier's monthly quota is used up
       if (
         error instanceof FirebaseError &&
         error.code === 'functions/resource-exhausted'

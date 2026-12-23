@@ -20,6 +20,7 @@ async function fetchUserProfile(uid: string): Promise<UserProfile | null> {
     tripsCount: data.tripsCount ?? 0,
     settings: { privacy: data.settings?.privacy === 'private' ? 'private' : 'public' },
     tier: data.tier ?? 'free',
+    ...(data.ambassador === true ? { ambassador: true } : {}),
     createdAt: data.createdAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
   } as UserProfile;
 }

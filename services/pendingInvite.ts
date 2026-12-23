@@ -4,6 +4,8 @@ import { Platform } from 'react-native';
 import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
 import { parseInstallReferrer, parseInviteToken, shouldCheckClipboard } from '@/utils/inviteLinks';
+import { parseInstallReferrerAll, parseReferralCode } from '@/utils/referral';
+import { savePendingReferral } from '@/services/pendingReferral';
 
 const KEY = 'pendingInvite';
 const REFERRER_KEY = 'installReferrerChecked';
@@ -23,8 +25,12 @@ export async function checkInstallReferrerOnce(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
     if (await AsyncStorage.getItem(REFERRER_KEY)) return;
-    const token = parseInstallReferrer(await Application.getInstallReferrerAsync());
+    const raw = await Application.getInstallReferrerAsync();
+    const token = parseInstallReferrer(raw);
     if (token) await savePendingInvite(token);
+    // The same one read can carry a referral code (referral program, 2026-12-22).
+    const { referral } = parseInstallReferrerAll(raw);
+    if (referral) await savePendingReferral(referral);
     // Marked only after a read: on first launch Play's service may not be bound yet, and a failed read is tried next start.
     await AsyncStorage.setItem(REFERRER_KEY, '1');
   } catch { /* no referrer service: nothing to do */ }
@@ -42,8 +48,32 @@ export async function inviteFromClipboardOnce(uid: string, createdAtMs: number |
     if (!shouldCheckClipboard({ platform: Platform.OS, createdAtMs, nowMs: Date.now(), alreadyChecked, hasPending: false })) return null;
     await AsyncStorage.setItem(key, '1');
     if (!(await Clipboard.hasUrlAsync().catch(() => false)) && !(await Clipboard.hasStringAsync())) return null;
-    return parseInviteToken(await Clipboard.getStringAsync());
+    const text = await Clipboard.getStringAsync();
+    // One clipboard read serves both: a copied referral link waits for its own claim (referral program, 2026-12-22).
+    const referral = parseReferralCode(text);
+    if (referral) await savePendingReferral(referral);
+    return parseInviteToken(text);
   } catch {
     return null;
   }
+}
+
+const linkReads = new Map<string, Promise<string | null>>();
+
+/**
+ * The one read of waiting links for an account — Play's install referrer, a link saved while signed out, then the
+ * clipboard — shared by the trip-invite claim and the referral claim, so the referral claim waits until these reads
+ * are really done rather than guessing with a timer (final review I4: iOS's paste question can take any time).
+ * Resolves with a waiting trip-invite token; a referral code found on the way is saved as pending.
+ */
+export function readWaitingLinksOnce(uid: string, createdAtMs: number | null): Promise<string | null> {
+  let reads = linkReads.get(uid);
+  if (!reads) {
+    reads = (async () => {
+      await checkInstallReferrerOnce();
+      return (await readPendingInvite()) ?? (await inviteFromClipboardOnce(uid, createdAtMs));
+    })();
+    linkReads.set(uid, reads);
+  }
+  return reads;
 }

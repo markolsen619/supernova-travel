@@ -29,6 +29,8 @@ const ROUTES: Record<string, RouteSpec> = {
   follow_accepted: { idKey: 'profileUid', build: (id) => `/user/${id}` },
   trip_invite: { idKey: 'tripId', build: (id) => `/trip/${id}` },
   trip_invite_accepted: { idKey: 'tripId', build: (id) => `/trip/${id}` },
+  // Referral program (2026-12-22): a friend's first trip earned you something; the id is your own uid.
+  referral_reward: { idKey: 'profileUid', build: () => '/invite' },
   tickets_reminder: { idKey: 'tripId', build: (id) => `/trip/${id}` },
   direct: { idKey: 'threadId', build: (id) => `/messages/${id}` },
   flight_status: { idKey: 'passId', build: (id) => `/(wallet)/boarding-pass/${id}` },

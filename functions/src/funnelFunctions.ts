@@ -7,6 +7,7 @@ import * as admin from 'firebase-admin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { callableFields, firstTripKind, funnelWrite, type FunnelDoc } from './funnel';
+import { rewardReferrer } from './referralFunctions';
 
 const db = () => admin.firestore();
 
@@ -43,4 +44,6 @@ export const onTripCreatedFunnel = onDocumentCreated('trips/{tripId}', async (ev
   const uid = typeof trip.authorUid === 'string' ? trip.authorUid : null;
   if (!uid || trip.isEditorial === true) return;
   await stampFunnel(uid, { firstTripAt: Date.now(), firstTripKind: firstTripKind(trip) });
+  // Referral program: a referred friend's first trip pays whoever invited them (functions/src/referralFunctions.ts).
+  await rewardReferrer(uid, trip);
 });

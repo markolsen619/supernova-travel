@@ -74,8 +74,8 @@ export const generateTrip = functions.https.onCall(
     }
 
     // Every tier is metered now, not just free — Gemini bills per call, so an
-    // uncapped paid tier is an uncapped bill. Paid buys a shorter window
-    // (weekly vs monthly), not an unmetered one. aiTripQuotaPolicy is shared
+    // uncapped paid tier is an uncapped bill. Paid buys a higher
+    // monthly limit, not an unmetered one. aiTripQuotaPolicy is shared
     // with getAiTripQuota so the count the UI shows cannot drift from this.
     const policy = aiTripQuotaPolicy(tier);
     const quotaDoc = await db.doc(`usage_quotas/${uid}`).get();

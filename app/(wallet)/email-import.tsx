@@ -1,41 +1,22 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
-import { CaretDown, CaretRight, Check, CopySimple, EnvelopeSimple } from 'phosphor-react-native';
+import { CaretDown, CaretRight, EnvelopeSimple } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { useEmailImport } from '@/hooks/useEmailImport';
 import { useAiConsentGate } from '@/components/ai/useAiConsentGate';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { GMAIL_FILTER, LOYALTY_FILTER, receivedLabel, statusLine, type EmailImportEntry } from '@/utils/emailImport';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
 
 /** A copy button that confirms itself for two seconds. */
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const { colors } = useTheme();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const copy = useCallback(async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await Clipboard.setStringAsync(value);
-    setCopied(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2000);
-  }, [value]);
-  return (
-    <TouchableOpacity onPress={copy} style={styles.copyBtn} accessibilityRole="button" accessibilityLabel={copied ? 'Copied' : label}>
-      {copied ? <Check size={16} color={colors.text.primary} weight="bold" /> : <CopySimple size={16} color={colors.text.primary} weight="bold" />}
-      <Text style={[styles.copyText, { color: colors.text.primary }]}>{copied ? 'Copied' : 'Copy'}</Text>
-    </TouchableOpacity>
-  );
-}
-
 function LogRow({ entry }: { entry: EmailImportEntry }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -266,8 +247,6 @@ const styles = StyleSheet.create({
   address: { flex: 1, fontSize: 17, fontWeight: FontWeight.medium },
   code: { flex: 1, fontSize: 22, fontWeight: FontWeight.semiBold, letterSpacing: 2 },
   caption: { fontSize: 13, marginTop: Spacing['2'] },
-  copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 64, justifyContent: 'center', paddingHorizontal: Spacing['2'] },
-  copyText: { fontSize: FontSize.sm, fontWeight: FontWeight.semiBold },
   stepsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, marginTop: Spacing['2'] },
   section: { fontSize: 17, fontWeight: FontWeight.medium },
   subhead: { fontSize: 15, fontWeight: FontWeight.semiBold, marginTop: Spacing['4'], marginBottom: Spacing['1'] },

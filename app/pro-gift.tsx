@@ -13,12 +13,15 @@ import { giftEndLabel } from '@/utils/androidGift';
 
 /**
  * "A year of Pro, on us" — shown once, right after the server granted the
- * Android welcome gift (hooks/useAndroidGift).
+ * Android welcome gift (hooks/useAndroidGift) — or, with ?kind=referral, "A month of Pro, from {First}" after a
+ * friend's invite link (hooks/useReferralClaim).
  */
 export default function ProGiftScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { ends } = useLocalSearchParams<{ ends?: string }>();
+  const { ends, kind, from } = useLocalSearchParams<{ ends?: string; kind?: string; from?: string }>();
+  // Referral program (2026-12-22): a friend's link gave this account a month (hooks/useReferralClaim).
+  const referral = kind === 'referral';
   const endsAtMs = Number(ends);
   const until = Number.isFinite(endsAtMs) && endsAtMs > 0 ? giftEndLabel(endsAtMs) : null;
   const pop = useRef(new Animated.Value(0.6)).current;
@@ -39,10 +42,12 @@ export default function ProGiftScreen() {
         <Animated.View style={{ transform: [{ scale: pop }] }}>
           <Image source={require('@/assets/images/SupernovaStar.png')} style={styles.star} accessibilityIgnoresInvertColors />
         </Animated.View>
-        <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>WELCOME TO SUPERNOVA</Text>
-        <Text style={[styles.title, { color: colors.text.primary }]}>A year of Pro, on us</Text>
+        <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>{referral ? 'A GIFT FROM A FRIEND' : 'WELCOME TO SUPERNOVA'}</Text>
+        <Text style={[styles.title, { color: colors.text.primary }]}>{referral ? `A month of Pro, from ${from || 'a friend'}` : 'A year of Pro, on us'}</Text>
         <Text style={[styles.lede, { color: colors.text.secondary }]}>
-          You&apos;re one of our first travelers on Android, so Pro is yours free{until ? ` until ${until}` : ' for a year'}. No card, and nothing renews.
+          {referral
+            ? `Plan with AI as much as you like, keep every booking in your wallet, and get live flight updates — free${until ? ` until ${until}` : ' for 30 days'}. No card, and nothing renews.`
+            : `You're one of our first travelers on Android, so Pro is yours free${until ? ` until ${until}` : ' for a year'}. No card, and nothing renews.`}
         </Text>
         <View style={styles.features}>
           <PaywallFeatureList />
