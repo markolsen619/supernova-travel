@@ -18,11 +18,10 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '@/services/firebase';
 import { useTheme } from '@/hooks/useTheme';
 import { useOnboardingShowcase } from '@/hooks/useOnboardingShowcase';
+import { onboardingSlides } from '@/utils/onboardingShowcase';
 import { OnboardingItinerarySlide } from '@/components/onboarding/OnboardingItinerarySlide';
 import { OnboardingFlyoverSlide } from '@/components/onboarding/OnboardingFlyoverSlide';
-import { OnboardingTripsSlide } from '@/components/onboarding/OnboardingTripsSlide';
 import { OnboardingWalletSlide } from '@/components/onboarding/OnboardingWalletSlide';
-import { OnboardingCommunitySlide } from '@/components/onboarding/OnboardingCommunitySlide';
 import { OnboardingProSlide } from '@/components/onboarding/OnboardingProSlide';
 import { OnboardingFollowSlide } from '@/components/onboarding/OnboardingFollowSlide';
 import { useTravelerSuggestions } from '@/hooks/useTravelerSuggestions';
@@ -32,11 +31,8 @@ import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
 
-// Discover, AI itinerary, flyover, wallet, community, Pro (2026-10-11 showcase), then Travelers to follow when
-// anyone is eligible (2026-10-24, utils/travelerSuggestions).
-const SHOWCASE_SLIDES = 6;
-const PRO_SLIDE = 5;
-const FOLLOW_SLIDE = 6;
+// AI itinerary, flyover, wallet, Pro (first five minutes, 2026-12-22 — Discover and Community dropped), then Travelers
+// to follow when anyone is eligible (utils/onboardingShowcase onboardingSlides).
 
 function markOnboardingComplete() {
   const uid = auth.currentUser?.uid;
@@ -81,7 +77,8 @@ export default function OnboardingScreen() {
   const queryClient = useQueryClient();
   // Follows made here must count in the feed straight away (its suggestions page shows while you follow < 3).
   const refreshSuggestions = useCallback(() => { queryClient.invalidateQueries({ queryKey: ['travelerSuggestions'] }); }, [queryClient]);
-  const slideCount = SHOWCASE_SLIDES + (suggestions.length > 0 ? 1 : 0);
+  const slides = useMemo(() => onboardingSlides(suggestions.length > 0), [suggestions.length]);
+  const slideCount = slides.length;
   const slideIndexes = useMemo(() => Array.from({ length: slideCount }, (_, i) => i), [slideCount]);
 
   const handleFinish = useCallback(() => {
@@ -134,26 +131,14 @@ export default function OnboardingScreen() {
       // Named slideContent, not content — `content` is already the
       // useOnboardingShowcase() result in this scope.
       const slideContent = ((): React.ReactElement => {
-      switch (index) {
-        case 0:
-          // Supernova's editorial trips, actually scrolling (no dates, nobody's real plans).
-          return <OnboardingTripsSlide active={active} trips={showcase.trips} />;
-        case 1:
+      switch (slides[index]) {
+        case 'itinerary':
           return <OnboardingItinerarySlide active={active} itinerary={showcase.itinerary} />;
-        case 2:
+        case 'flyover':
           return <OnboardingFlyoverSlide active={active} />;
-        case 3:
+        case 'wallet':
           return <OnboardingWalletSlide active={active} />;
-        case 4:
-          return (
-            <OnboardingCommunitySlide
-              avatars={showcase.faces}
-              active={active}
-              scrollX={scrollX}
-              index={index}
-            />
-          );
-        case FOLLOW_SLIDE:
+        case 'follow':
           return <OnboardingFollowSlide active={active} suggestions={suggestions} />;
         default:
           return <OnboardingProSlide active={active} />;
@@ -161,7 +146,7 @@ export default function OnboardingScreen() {
       })();
       return <View style={{ flex: 1, paddingTop: insets.top }}>{slideContent}</View>;
     },
-    [activeIndex, showcase, scrollX, insets.top, suggestions]
+    [activeIndex, showcase, insets.top, suggestions, slides]
   );
 
   const isLast = activeIndex === slideCount - 1;
@@ -201,7 +186,7 @@ export default function OnboardingScreen() {
         </View>
 
         <Button
-          label={isLast ? (activeIndex === FOLLOW_SLIDE ? 'Continue' : 'Get started') : 'Next'}
+          label={isLast ? (slides[activeIndex] === 'follow' ? 'Continue' : 'Get started') : 'Next'}
           onPress={handleNext}
           variant="primary"
           size="lg"
@@ -209,7 +194,7 @@ export default function OnboardingScreen() {
           haptic="none"
         />
 
-        {activeIndex === PRO_SLIDE ? (
+        {slides[activeIndex] === 'pro' ? (
           <TouchableOpacity onPress={handleSeePlans} activeOpacity={0.7} style={styles.seePlans}>
             <Text style={[styles.seePlansText, { color: colors.text.secondary }]}>See plans</Text>
           </TouchableOpacity>

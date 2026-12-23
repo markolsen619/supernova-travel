@@ -16,3 +16,13 @@ export function notificationSettingAction(permission: PushPermission): { label: 
   if (permission === 'undetermined') return { label: 'Turn on', action: 'ask' };
   return { label: 'Off · Open Settings', action: 'open_settings' };
 }
+
+/**
+ * When "Know when it matters" may open (first five minutes, 2026-12-22): no longer on first arrival in the tabs,
+ * where it stacked on top of onboarding — only once the person saves their first trip or adds their first booking,
+ * when notifications start being useful. Still once, and only to people iOS hasn't asked.
+ */
+export type PushIntroMoment = 'first_tabs' | 'trip_saved' | 'booking_added';
+export function pushIntroMoment(a: { moment: PushIntroMoment; permission: PushPermission; introShown: boolean }): boolean {
+  return a.moment !== 'first_tabs' && shouldShowPushIntro(a);
+}

@@ -6,10 +6,13 @@
  */
 import { router } from 'expo-router';
 import { happyMoment } from '@/services/reviewPrompt';
+import { usePushIntroStore } from '@/stores/usePushIntroStore';
 
 export function openCreatedTrip(tripId: string, query = ''): void {
   if (router.canDismiss()) router.dismissAll();
   router.navigate('/(tabs)/profile');
   setTimeout(() => router.push(`/trip/${tripId}${query}` as never), 60);
   happyMoment('trip');
+  // First five minutes: a saved trip is when notifications start to matter (hooks/usePushIntro).
+  usePushIntroStore.getState().request('trip_saved');
 }

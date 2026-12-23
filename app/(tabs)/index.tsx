@@ -23,7 +23,7 @@ import { YearCard } from '@/components/yearInTravel/YearCard';
 import { FlightTodayCard } from '@/components/home/FlightTodayCard';
 import { useBoardingPasses } from '@/hooks/useBoardingPasses';
 import { flightToday } from '@/utils/dayOf';
-import { showYearCard } from '@/utils/yearInTravel';
+import { showYearCardOnHome } from '@/utils/yearInTravel';
 import { homeEyebrow, homeTrips, tripSpan } from '@/utils/homeState';
 import { countdownLabel, todayCityIndex, todayInfo, todaysBooking } from '@/utils/todayCard';
 import { firstName, greeting } from '@/utils/greeting';
@@ -44,8 +44,9 @@ export default function HomeScreen() {
   const { destinations } = useDestinations();
   const now = useNow();
   const today = toCalendarDate(now);
-  // Dec 1 – Jan 15: Year in Travel on Home (spec 2026-11-01).
-  const yearCard = showYearCard(now);
+  // Dec 1 – Jan 15: Year in Travel on Home (spec 2026-11-01) — once there's a trip, so a new account sees one
+  // "plan a trip" card, not two (first five minutes, 2026-12-22).
+  const yearCard = showYearCardOnHome(now, trips.length > 0);
   // Travel day (day-of assistant, spec 2026-11-01): the next flight today, from the wallet.
   const { boardingPasses } = useBoardingPasses();
   const flight = useMemo(() => flightToday(boardingPasses, now), [boardingPasses, now]);

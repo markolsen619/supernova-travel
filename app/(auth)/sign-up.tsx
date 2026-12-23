@@ -27,7 +27,9 @@ import BirthdayField from '@/components/auth/BirthdayField';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
-import { claimUsername } from '@/services/usernames';
+import { checkUsernameAvailability, claimUsername } from '@/services/usernames';
+import { suggestUsernames } from '@/utils/usernameSuggest';
+import { signUpErrorMessage } from '@/utils/signUpErrors';
 import { recordFunnelStep } from '@/services/funnel';
 import { containsObjectionableText, OBJECTIONABLE_TEXT_MESSAGE } from '@/utils/contentFilter';
 
@@ -55,38 +57,31 @@ export default function SignUpScreen() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [dob, setDob] = useState<Date | null>(null);
   const [birthdayValid, setBirthdayValid] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
   const [usernameValid, setUsernameValid] = useState(false);
   const [usernameBlocking, setUsernameBlocking] = useState(false);
 
-  const handleConfirmPasswordChange = useCallback((value: string) => {
-    setConfirmPassword(value);
-    setError('');
-  }, []);
-
-  // Live match check once both fields have content — avoids nagging while
-  // the user is still mid-type on either field.
-  useEffect(() => {
-    if (!confirmPassword) {
-      setConfirmPasswordError(null);
-      return;
+  // First five minutes (2026-12-22): once the name is in, the username fills itself in with the first free
+  // suggestion (utils/usernameSuggest) — only while the person hasn't typed one.
+  const suggestUsername = useCallback(async () => {
+    if (username.trim()) return;
+    for (const candidate of suggestUsernames(fullName)) {
+      if (await checkUsernameAvailability(candidate).catch(() => false)) {
+        setUsername((current) => (current.trim() ? current : candidate));
+        return;
+      }
     }
-    setConfirmPasswordError(password === confirmPassword ? null : "Passwords don't match.");
-  }, [password, confirmPassword]);
+  }, [fullName, username]);
 
   const handleSignUp = useCallback(async () => {
-    if (!fullName.trim() || !username.trim() || !email.trim() || !password || !confirmPassword || !dob) {
+    if (!fullName.trim() || !username.trim() || !email.trim() || !password || !dob) {
       setError('Fill in all fields to continue.');
       return;
     }
@@ -98,10 +93,6 @@ export default function SignUpScreen() {
     }
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setConfirmPasswordError("Passwords don't match.");
       return;
     }
     setLoading(true);
@@ -126,15 +117,11 @@ export default function SignUpScreen() {
       recordFunnelStep(user.uid, 'signed_up_meta');
       router.replace('/(auth)/onboarding');
     } catch (e: any) {
-      setError(
-        e.code === 'auth/email-already-in-use'
-          ? 'An account with this email already exists.'
-          : 'Sign up failed. Try again in a moment.',
-      );
+      setError(signUpErrorMessage(e?.code));
     } finally {
       setLoading(false);
     }
-  }, [fullName, username, usernameValid, email, password, confirmPassword, dob, birthdayValid]);
+  }, [fullName, username, usernameValid, email, password, dob, birthdayValid]);
 
   const handleBack = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -164,6 +151,9 @@ export default function SignUpScreen() {
         <Text style={[styles.title, { color: colors.text.primary }]}>Join Supernova</Text>
         <Text style={[styles.subtitle, { color: colors.text.secondary }]}>Start exploring the universe of travel</Text>
 
+        {/* One tap first (first five minutes, 2026-12-22): Apple and Google above the email form. */}
+        <SocialAuthButtons divider="below" dividerLabel="or sign up with email" />
+
         {error ? (
           <View style={[styles.errorBox, { backgroundColor: `${colors.semantic.error}14` }]}>
             <Text style={[styles.errorText, { color: colors.semantic.error }]}>{error}</Text>
@@ -182,7 +172,7 @@ export default function SignUpScreen() {
             value={fullName}
             onChangeText={setFullName}
             onFocus={() => setNameFocused(true)}
-            onBlur={() => setNameFocused(false)}
+            onBlur={() => { setNameFocused(false); void suggestUsername(); }}
             placeholder="Your full name"
             placeholderTextColor={colors.text.tertiary}
             autoCapitalize="words"
@@ -263,64 +253,16 @@ export default function SignUpScreen() {
           </View>
         </View>
 
-        {/* Confirm password */}
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.text.secondary }]}>Confirm password</Text>
-          <View style={styles.inputRow}>
-            <TextInput
-              style={[
-                styles.input,
-                styles.inputFlex,
-                { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder, color: colors.text.primary },
-                confirmPasswordFocused && { borderColor: colors.brand.purple },
-                confirmPasswordError && { borderColor: colors.semantic.error },
-              ]}
-              value={confirmPassword}
-              onChangeText={handleConfirmPasswordChange}
-              onFocus={() => setConfirmPasswordFocused(true)}
-              onBlur={() => setConfirmPasswordFocused(false)}
-              placeholder="Re-enter your password"
-              placeholderTextColor={colors.text.tertiary}
-              secureTextEntry={!showConfirmPassword}
-              returnKeyType="done"
-              onSubmitEditing={handleSignUp}
-            />
-            <TouchableOpacity
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowConfirmPassword((v) => !v);
-              }}
-              style={[
-                styles.eyeBtn,
-                { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder },
-                confirmPasswordFocused && { borderColor: colors.brand.purple },
-              ]}
-              activeOpacity={0.7}
-              hitSlop={8}
-              accessibilityLabel={showConfirmPassword ? 'Hide password' : 'Show password'}
-            >
-              {showConfirmPassword
-                ? <EyeSlash size={20} color={colors.text.tertiary} weight="regular" />
-                : <Eye size={20} color={colors.text.tertiary} weight="regular" />}
-            </TouchableOpacity>
-          </View>
-          {confirmPasswordError ? (
-            <Text style={[styles.fieldError, { color: colors.semantic.error }]}>{confirmPasswordError}</Text>
-          ) : null}
-        </View>
-
         {/* Not the hero gradient — that's reserved for the star mark above. */}
         <Button
           label="Create account"
           onPress={handleSignUp}
           loading={loading}
-          disabled={usernameBlocking || !!confirmPasswordError}
+          disabled={usernameBlocking}
           fullWidth
           size="lg"
           style={styles.cta}
         />
-
-        <SocialAuthButtons />
 
         <View style={styles.footer}>
           <Text style={[styles.footerText, { color: colors.text.secondary }]}>Already have an account? </Text>

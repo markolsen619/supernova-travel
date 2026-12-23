@@ -93,3 +93,9 @@ export function photoTile(a: { width: number; height: number; large: boolean }):
   const byHeight = (a.height - label - gap * (rows - 1)) / rows;
   return { size: Math.floor(Math.min(byWidth, byHeight)), columns };
 }
+
+/** Home's Year in Travel card (first five minutes, 2026-12-22): in season, and only once the person has a trip — a
+ *  new account would otherwise see two "plan a trip" cards. */
+export function showYearCardOnHome(now: Date, hasAnyTrip: boolean): number | null {
+  return hasAnyTrip ? showYearCard(now) : null;
+}

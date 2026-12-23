@@ -5,6 +5,7 @@ import { callMatchBooking } from '@/services/gemini';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useBookingBannerStore } from '@/stores/useBookingBannerStore';
 import { isPaidTier } from '@/utils/proFeatures';
+import { usePushIntroStore } from '@/stores/usePushIntroStore';
 
 /** After a booking is saved: Pro → ask the server which trip it belongs to. Never throws; a failed match leaves the booking as saved. */
 export function useBookingMatch() {
@@ -14,6 +15,8 @@ export function useBookingMatch() {
   const show = useBookingBannerStore((s) => s.show);
 
   const afterSave = useCallback(async (kind: 'boarding_pass' | 'reservation', id: string) => {
+    // First five minutes: an added booking is when notifications start to matter (hooks/usePushIntro), free or Pro.
+    usePushIntroStore.getState().request('booking_added');
     if (!isPaidTier(tier)) return;
     try {
       const result = await callMatchBooking(kind, id);

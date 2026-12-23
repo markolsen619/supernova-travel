@@ -6,7 +6,7 @@ import { LegalLinks } from '@/components/legal/LegalLinks';
 import { StarField } from '@/components/animations/StarField';
 import { useLayout } from '@/hooks/useLayout';
 import { DarkColors } from '@/constants/colors';
-import { FontSize, LetterSpacing } from '@/constants/typography';
+import { FontSize } from '@/constants/typography';
 import { Spacing } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
 
@@ -56,7 +56,7 @@ export default function WelcomeScreen() {
           />
         </Animated.View>
         <Animated.Text style={[styles.tagline, { opacity: taglineOpacity }]}>
-          Travel further.
+          Plan trips your way or with AI. Keep all your bookings in one place.
         </Animated.Text>
       </View>
 
@@ -97,11 +97,14 @@ const styles = StyleSheet.create({
     height: 180,
     marginBottom: Spacing['4'],
   },
+  // Two short sentences that say what the app is (first five minutes, 2026-12-22): a reading measure, not a tracked-out slogan.
   tagline: {
     fontSize: FontSize.lg,
+    lineHeight: 26,
     color: DarkColors.text.secondary,
     textAlign: 'center',
-    letterSpacing: LetterSpacing.wider,
+    paddingHorizontal: Spacing['8'],
+    maxWidth: 420,
   },
   actions: {
     paddingHorizontal: Spacing['6'],

@@ -69,3 +69,10 @@ export function itineraryPreview(
     .slice(0, max)
     .map((a) => ({ type: a.type, title: a.title, place: a.placeName ?? null }));
 }
+
+/** The onboarding slides in order (first five minutes, 2026-12-22: Discover and Community dropped), then Travelers to
+ *  follow when anyone is eligible. */
+export type OnboardingSlide = 'itinerary' | 'flyover' | 'wallet' | 'pro' | 'follow';
+export function onboardingSlides(hasSuggestions: boolean): OnboardingSlide[] {
+  return ['itinerary', 'flyover', 'wallet', 'pro', ...(hasSuggestions ? ['follow' as const] : [])];
+}

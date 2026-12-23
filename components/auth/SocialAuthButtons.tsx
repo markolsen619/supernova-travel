@@ -34,7 +34,14 @@ const FALLBACK_APPLE_BUTTON_HEIGHT = 52;
 // below), matching UsernameField/BirthdayField's local-ownership pattern
 // instead of bubbling a message up to the host screen's top-of-form error
 // box, which on sign-up sits a screen and a half above this button.
-export default function SocialAuthButtons() {
+interface SocialAuthButtonsProps {
+  /** Where the "or" line sits: above the buttons (sign-in, under its form) or below them (sign-up, buttons first). */
+  divider?: 'above' | 'below';
+  /** The divider's words; "or" by default. */
+  dividerLabel?: string;
+}
+
+export default function SocialAuthButtons({ divider = 'above', dividerLabel = 'or' }: SocialAuthButtonsProps = {}) {
   const { colors } = useTheme();
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
@@ -114,13 +121,17 @@ export default function SocialAuthButtons() {
     setGoogleButtonHeight((prev) => (prev === height ? prev : height));
   }, []);
 
+  const dividerRow = (
+    <View style={[styles.dividerRow, divider === 'below' && styles.dividerRowBelow]}>
+      <View style={[styles.dividerLine, { backgroundColor: colors.background.cardBorder }]} />
+      <Text style={[styles.dividerText, { color: colors.text.tertiary }]}>{dividerLabel}</Text>
+      <View style={[styles.dividerLine, { backgroundColor: colors.background.cardBorder }]} />
+    </View>
+  );
+
   return (
     <View>
-      <View style={styles.dividerRow}>
-        <View style={[styles.dividerLine, { backgroundColor: colors.background.cardBorder }]} />
-        <Text style={[styles.dividerText, { color: colors.text.tertiary }]}>or</Text>
-        <View style={[styles.dividerLine, { backgroundColor: colors.background.cardBorder }]} />
-      </View>
+      {divider === 'above' ? dividerRow : null}
 
       {error ? (
         <View style={[styles.errorBox, { backgroundColor: `${colors.semantic.error}14` }]}>
@@ -172,6 +183,7 @@ export default function SocialAuthButtons() {
           ) : null}
         </View>
       ) : null}
+      {divider === 'below' ? dividerRow : null}
     </View>
   );
 }
@@ -183,6 +195,7 @@ const styles = StyleSheet.create({
     gap: Spacing['3'],
     marginBottom: Spacing['5'],
   },
+  dividerRowBelow: { marginTop: Spacing['5'], marginBottom: Spacing['2'] },
   dividerLine: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
