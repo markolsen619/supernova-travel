@@ -89,6 +89,9 @@ export async function maybePromptForPush(
     // sheet is up, the ask still counts. Re-prompting on every send is a
     // worse failure than missing one ask.
     await AsyncStorage.setItem(askedKey(uid), '1');
+    // The system sheet is the ask: "Know when it matters" must not follow it (first-five-minutes review I1 — a Pro
+    // boarding pass also counts as the first booking, which requests the intro).
+    await markPushIntroShown(uid);
 
     const { status: next } = await Notifications.requestPermissionsAsync();
     if (next === 'granted') await storeToken(uid);

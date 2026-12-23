@@ -8,7 +8,7 @@ import type { PushIntroMoment } from '@/utils/pushIntro';
  */
 interface PushIntroState {
   moment: PushIntroMoment | null;
-  request: (moment: Exclude<PushIntroMoment, 'first_tabs'>) => void;
+  request: (moment: PushIntroMoment) => void;
   clear: () => void;
 }
 

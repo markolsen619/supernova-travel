@@ -67,7 +67,7 @@ function AppStack() {
   // the auth listener, so it can wait for routing to settle before navigating.
   useNotificationRouting();
   useShareIntentCatcher();
-  // "Know when it matters", once per account, after it first reaches the tabs.
+  // "Know when it matters", once per account, on the first saved trip or added booking.
   usePushIntro();
   // Android welcome gift: the first 10 new Android accounts get a year of Pro.
   useAndroidGift();

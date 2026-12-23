@@ -27,7 +27,7 @@ import BirthdayField from '@/components/auth/BirthdayField';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { SPRING } from '@/constants/motion';
-import { checkUsernameAvailability, claimUsername } from '@/services/usernames';
+import { checkUsernameAvailability, claimUsername, validateUsernameFormat } from '@/services/usernames';
 import { suggestUsernames } from '@/utils/usernameSuggest';
 import { signUpErrorMessage } from '@/utils/signUpErrors';
 import { recordFunnelStep } from '@/services/funnel';
@@ -70,15 +70,25 @@ export default function SignUpScreen() {
 
   // First five minutes (2026-12-22): once the name is in, the username fills itself in with the first free
   // suggestion (utils/usernameSuggest) — only while the person hasn't typed one.
+  // Only the latest run applies: a later blur, or the person typing a username, cancels an older one (review M2).
+  const suggestRun = useRef(0);
   const suggestUsername = useCallback(async () => {
     if (username.trim()) return;
-    for (const candidate of suggestUsernames(fullName)) {
-      if (await checkUsernameAvailability(candidate).catch(() => false)) {
+    const run = ++suggestRun.current;
+    // Same rules as typing one (pattern + objectionable words), before availability (review M1).
+    for (const candidate of suggestUsernames(fullName).filter((c) => !validateUsernameFormat(c))) {
+      const free = await checkUsernameAvailability(candidate).catch(() => false);
+      if (run !== suggestRun.current) return;
+      if (free) {
         setUsername((current) => (current.trim() ? current : candidate));
         return;
       }
     }
   }, [fullName, username]);
+  const handleUsernameChange = useCallback((value: string) => {
+    suggestRun.current++;
+    setUsername(value);
+  }, []);
 
   const handleSignUp = useCallback(async () => {
     if (!fullName.trim() || !username.trim() || !email.trim() || !password || !dob) {
@@ -184,7 +194,7 @@ export default function SignUpScreen() {
         {/* Username */}
         <UsernameField
           value={username}
-          onChangeText={setUsername}
+          onChangeText={handleUsernameChange}
           onValidityChange={setUsernameValid}
           onBlockingChange={setUsernameBlocking}
         />

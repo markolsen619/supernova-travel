@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,15 +20,16 @@ const REASONS: { Icon: PhosphorIcon; title: string; body: string }[] = [
 ];
 
 /**
- * "Know when it matters" — shown once after sign-up (and once to existing
- * accounts iOS never asked; hooks/usePushIntro). "Turn on" shows the iOS
- * sheet; "Not now" leaves it unspent for a later, in-context ask.
+ * "Know when it matters" — shown once, on the first saved trip or added booking, to accounts iOS hasn't asked
+ * (hooks/usePushIntro; first five minutes, 2026-12-22). "Turn on" shows the iOS sheet; "Not now" leaves it unspent
+ * for a later, in-context ask. Recorded as shown when it opens, so Android's back button can't bring it back.
  */
 export default function NotificationIntroScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const uid = useAuthStore((s) => s.user?.uid ?? null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (uid) void markPushIntroShown(uid); }, [uid]);
 
   const close = useCallback(() => {
     if (router.canGoBack()) router.back();

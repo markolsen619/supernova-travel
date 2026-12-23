@@ -13,6 +13,7 @@ export function openCreatedTrip(tripId: string, query = ''): void {
   router.navigate('/(tabs)/profile');
   setTimeout(() => router.push(`/trip/${tripId}${query}` as never), 60);
   happyMoment('trip');
-  // First five minutes: a saved trip is when notifications start to matter (hooks/usePushIntro).
-  usePushIntroStore.getState().request('trip_saved');
+  // First five minutes: a saved trip is when notifications start to matter (hooks/usePushIntro) — but not when the
+  // trip opens straight into recording a video, where the screen would be filmed (review I2).
+  if (!query.includes('video=1')) usePushIntroStore.getState().request('trip_saved');
 }

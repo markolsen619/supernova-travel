@@ -22,7 +22,7 @@ export function notificationSettingAction(permission: PushPermission): { label: 
  * where it stacked on top of onboarding — only once the person saves their first trip or adds their first booking,
  * when notifications start being useful. Still once, and only to people iOS hasn't asked.
  */
-export type PushIntroMoment = 'first_tabs' | 'trip_saved' | 'booking_added';
+export type PushIntroMoment = 'trip_saved' | 'booking_added';
 export function pushIntroMoment(a: { moment: PushIntroMoment; permission: PushPermission; introShown: boolean }): boolean {
-  return a.moment !== 'first_tabs' && shouldShowPushIntro(a);
+  return shouldShowPushIntro(a);
 }

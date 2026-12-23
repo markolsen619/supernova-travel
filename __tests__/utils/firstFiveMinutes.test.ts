@@ -39,8 +39,7 @@ describe('signUpErrorMessage (first five minutes: say what went wrong)', () => {
 });
 
 describe('pushIntroMoment (first five minutes: ask when notifications start to matter)', () => {
-  it('shows on the first trip saved or first booking added, never on first arrival', () => {
-    expect(pushIntroMoment({ moment: 'first_tabs', permission: 'undetermined', introShown: false })).toBe(false);
+  it('shows on the first trip saved or first booking added', () => {
     expect(pushIntroMoment({ moment: 'trip_saved', permission: 'undetermined', introShown: false })).toBe(true);
     expect(pushIntroMoment({ moment: 'booking_added', permission: 'undetermined', introShown: false })).toBe(true);
   });

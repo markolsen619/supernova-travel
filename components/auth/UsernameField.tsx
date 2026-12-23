@@ -30,9 +30,13 @@ export default function UsernameField({ value, onChangeText, onValidityChange, o
     if (checkTimer.current) clearTimeout(checkTimer.current);
   }, []);
 
-  const handleChangeText = useCallback((raw: string) => {
-    const next = raw.toLowerCase().replace(/\s/g, '');
-    onChangeText(next);
+  // The value this field last checked. A value set from outside (sign-up's suggestion from the name — first five
+  // minutes, 2026-12-22) is checked by the effect below, or "Create account" would stay dead: its validity is only
+  // reported from here (final review C1).
+  const checkedValue = useRef<string>('');
+
+  const validate = useCallback((next: string) => {
+    checkedValue.current = next;
     if (checkTimer.current) clearTimeout(checkTimer.current);
 
     const formatError = validateUsernameFormat(next);
@@ -73,7 +77,17 @@ export default function UsernameField({ value, onChangeText, onValidityChange, o
         onBlockingChange?.(true);
       }
     }, 500);
-  }, [onChangeText, onValidityChange, onBlockingChange, forUid]);
+  }, [onValidityChange, onBlockingChange, forUid]);
+
+  const handleChangeText = useCallback((raw: string) => {
+    const next = raw.toLowerCase().replace(/\s/g, '');
+    onChangeText(next);
+    validate(next);
+  }, [onChangeText, validate]);
+
+  useEffect(() => {
+    if (value !== checkedValue.current) validate(value);
+  }, [value, validate]);
 
   const handleFocus = useCallback(() => setFocused(true), []);
   const handleBlur = useCallback(() => setFocused(false), []);
