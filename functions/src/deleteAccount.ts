@@ -172,6 +172,11 @@ async function removeOwnContent(db: Db, uid: string): Promise<void> {
   // Funnel milestones (funnelFunctions.ts): first-party analytics go with the account.
   await db.doc(`funnel/${uid}`).delete().catch(() => undefined);
 
+  // Referral program (referralFunctions.ts): your code dies, your own referral record goes; rewards others got stay.
+  const myReferral = (await db.doc(`users/${uid}/private/referral`).get()).data();
+  if (myReferral?.code) await db.doc(`referralCodes/${myReferral.code}`).delete().catch(() => undefined);
+  await db.doc(`referrals/${uid}`).delete().catch(() => undefined);
+
   // Trip invite links they made (tripInviteLinkFunctions.ts): none can add anyone once they're gone.
   const inviteLinks = await db.collection('tripInviteLinks').where('inviterUid', '==', uid).get();
   await Promise.all(inviteLinks.docs.map((d) => d.ref.delete()));

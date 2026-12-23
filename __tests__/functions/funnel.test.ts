@@ -66,3 +66,10 @@ describe('final review fixes', () => {
     expect(funnelWrite(undefined, { firstTripAt: 1 }, true)).toEqual({ firstTripAt: 1 });
   });
 });
+
+describe('referredAt (referral program)', () => {
+  it('is a first-write-wins funnel field', () => {
+    expect(funnelPatch(undefined, { referredAt: 3 })).toEqual({ referredAt: 3 });
+    expect(funnelPatch({ referredAt: 3 }, { referredAt: 9 })).toBeNull();
+  });
+});
