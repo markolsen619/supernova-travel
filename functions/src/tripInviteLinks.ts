@@ -84,7 +84,7 @@ const STYLES = `
   .note { margin-top:16px; color:var(--muted); font-size:13px; text-align:center; }
 `;
 
-function page(title: string, body: string): string {
+export function page(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>

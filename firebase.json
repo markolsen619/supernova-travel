@@ -57,6 +57,13 @@
         }
       },
       {
+        "source": "/r/**",
+        "function": {
+          "functionId": "referralPage",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/join/**",
         "function": {
           "functionId": "joinPage",
