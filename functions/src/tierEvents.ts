@@ -102,6 +102,8 @@ export function shouldApplyEvent(
 export interface RevenueCatSubscriberEntitlement {
   /** null for lifetime / non-renewing purchases. */
   expires_date?: string | null;
+  /** The product behind it; promotional grants start with rc_promo (referral program, functions/src/referrals.ts). */
+  product_identifier?: string | null;
   /** Set while a billing retry is in progress; access continues until it passes. */
   grace_period_expires_date?: string | null;
 }
