@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { transformSync } from '@babel/core';
 
-const NAMES = ['EXPO_PUBLIC_AIRALO_LINK_TEMPLATE', 'EXPO_PUBLIC_TRIPCOM_LINK_TEMPLATE', 'EXPO_PUBLIC_12GO_LINK_TEMPLATE'];
+const NAMES = ['EXPO_PUBLIC_AIRALO_LINK_TEMPLATE', 'EXPO_PUBLIC_TRIPCOM_LINK_TEMPLATE', 'EXPO_PUBLIC_12GO_LINK_TEMPLATE', 'EXPO_PUBLIC_OPENTABLE_LINK_TEMPLATE'];
 
 /** A store build has no `process.env`: Expo writes in only the values read by name. This compiles the file as a store build does. */
 function storeBuild(file: string): string {

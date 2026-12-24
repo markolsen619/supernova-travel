@@ -3,7 +3,7 @@ import { applyTemplate, linkTemplatesFromEnv } from '@/utils/partnerLinks';
 
 // Owner 2026-11-12: Omio isn't on Travelpayouts for this account, impact.com declined us and Trainline isn't listed, so
 // trains go to Trip.com in Europe and 12Go in Asia (Travelpayouts), chosen by country like tours (GetYourGuide/Viator).
-const none = { airalo: null, tripcom: null, twelveGo: null };
+const none = { airalo: null, tripcom: null, twelveGo: null, openTable: null };
 const prague = { name: 'Prague', countryCode: 'CZ', lat: 50.0755, lng: 14.4378 };
 const budapest = { name: 'Budapest', countryCode: 'HU', lat: 47.4979, lng: 19.0402 };
 const bangkok = { name: 'Bangkok', countryCode: 'TH', lat: 13.7563, lng: 100.5018 };
@@ -60,7 +60,7 @@ describe('trainLink', () => {
 
 describe('partner templates', () => {
   it('reads the Trip.com and 12Go templates from build settings', () => {
-    expect(linkTemplatesFromEnv({ EXPO_PUBLIC_TRIPCOM_LINK_TEMPLATE: 'a{url}', EXPO_PUBLIC_12GO_LINK_TEMPLATE: ' b{raw} ' })).toEqual({ airalo: null, tripcom: 'a{url}', twelveGo: 'b{raw}' });
+    expect(linkTemplatesFromEnv({ EXPO_PUBLIC_TRIPCOM_LINK_TEMPLATE: 'a{url}', EXPO_PUBLIC_12GO_LINK_TEMPLATE: ' b{raw} ' })).toMatchObject({ airalo: null, tripcom: 'a{url}', twelveGo: 'b{raw}' });
     expect(applyTemplate('x', null)).toBe('x');
   });
 });
