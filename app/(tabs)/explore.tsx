@@ -28,6 +28,7 @@ import { TripGrid } from '@/components/explore/TripGrid';
 import { FromTravelersRow } from '@/components/explore/FromTravelersRow';
 import { SkeletonCard, SkeletonListRow } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { ScreenEntrance } from '@/components/ui/ScreenEntrance';
 import { ScreenHeaderStar } from '@/components/ui/ScreenHeaderStar';
 import { BorderRadius, Spacing } from '@/constants/spacing';
@@ -47,7 +48,7 @@ export default function ExploreScreen() {
   // Must match DestinationCard and TripGrid, which size themselves the same way.
   const gridItemWidth = columnWidth(width, columns);
 
-  const { trips, tripsLoading, suggestions, suggestionsLoading } = useExplore();
+  const { trips, tripsLoading, tripsFailed, refetchTrips, suggestions, suggestionsLoading } = useExplore();
 
   // Find friends (owner, 2026-12-11): people only, right where Explore starts — typing swaps the page for results.
   const [friendQuery, setFriendQuery] = useState('');
@@ -63,7 +64,11 @@ export default function ExploreScreen() {
     Share.share({ message: INVITE_MESSAGE }).catch(() => {});
   }, []);
 
-  const { destinations, isLoading: destinationsLoading } = useDestinations();
+  const { destinations, isLoading: destinationsLoading, isError: destinationsFailed, refetch: refetchDestinations } = useDestinations();
+  const retryLoad = useCallback(() => {
+    if (tripsFailed) refetchTrips();
+    if (destinationsFailed) refetchDestinations();
+  }, [tripsFailed, destinationsFailed, refetchTrips, refetchDestinations]);
   const [region, setRegion] = useState<RegionChip>('all');
   const [vibe, setVibe] = useState<VibeChip>('all');
   const shown = useMemo(() => filterDestinations(destinations, region, vibe), [destinations, region, vibe]);
@@ -248,6 +253,8 @@ export default function ExploreScreen() {
                 <SkeletonCard key={i} width={gridItemWidth} height={160} radius={BorderRadius.xl} />
               ))}
             </View>
+          ) : tripsFailed && trips.length === 0 ? (
+            <LoadErrorState title="Couldn't load trips" onRetry={retryLoad} />
           ) : trips.length === 0 ? (
             /* Lives here rather than as a ListEmptyComponent inside TripGrid:
                components/profile/TripsGrid wraps that same grid for

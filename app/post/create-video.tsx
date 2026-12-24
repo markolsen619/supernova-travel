@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { errorForPeople } from '@/utils/mutationFailure';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -98,7 +99,7 @@ export default function CreateVideoScreen() {
       if (router.canDismiss()) router.dismissAll();
       router.navigate(AFTER_POST_ROUTE); // Explore: its From travelers row shows the new post (Home has no feed now)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Your video didn't upload. Check your connection and try again.");
+      setError(errorForPeople(e, "Your video didn't upload. Check your connection and try again."));
     }
   }, [clip, isUploading, caption, placeName, createVideoPost]);
 

@@ -12,6 +12,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { CalendarX } from 'phosphor-react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
+import { SkeletonCard } from '@/components/ui/Skeleton';
 import { BookingTripRow } from '@/components/wallet/BookingTripRow';
 import { FromEmail } from '@/components/wallet/FromEmail';
 import { TripSuggestionCard } from '@/components/wallet/TripSuggestionCard';
@@ -58,7 +60,7 @@ function formatDate(isoDate?: string): string {
 export default function ReservationDetailScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { reservations, deleteReservation, updateReservation } = useReservations();
+  const { reservations, isLoading, isError, refetch, deleteReservation, updateReservation } = useReservations();
 
   const reservation = reservations.find((r) => r.id === id);
 
@@ -123,6 +125,20 @@ export default function ReservationDetailScreen() {
       .catch(() => Alert.alert("We couldn't merge those", 'Check your connection and try again.'));
   }, [id, reservations, queryClient]);
   const handleOpenOther = useCallback((otherId: string) => router.push(`/(wallet)/reservation/${otherId}`), []);
+
+  // Opened cold from a notification or the widget, the list isn't here yet: that isn't "not found".
+  if (!reservation && (isLoading || isError)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <WalletHeader title="Reservation" onBack={handleBack} />
+        {isLoading ? (
+          <View style={{ paddingHorizontal: 20, paddingTop: 16 }}><SkeletonCard height={200} radius={20} /></View>
+        ) : (
+          <View style={styles.centered}><LoadErrorState title="Couldn't load this reservation" onRetry={refetch} /></View>
+        )}
+      </View>
+    );
+  }
 
   if (!reservation) {
     return (

@@ -11,6 +11,7 @@ import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { BoardingPassCard } from '@/components/wallet/BoardingPassCard';
 import { ReservationCard } from '@/components/wallet/ReservationCard';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { firstName, fromSharedDoc, sharedDetailRows } from '@/utils/sharedBookings';
 import { FontSize, FontWeight } from '@/constants/typography';
@@ -25,15 +26,16 @@ const noop = () => {};
 export default function SharedBookingScreen() {
   const { colors } = useTheme();
   const { tripId, id } = useLocalSearchParams<{ tripId: string; id: string }>();
-  const { data: booking, isLoading } = useQuery({
+  const { data: booking, isLoading, refetch } = useQuery({
     queryKey: ['sharedBooking', tripId, id],
     enabled: !!tripId && !!id,
     queryFn: async () => {
       try {
         const snap = await getDoc(doc(db, 'trips', tripId!, 'bookings', id!));
         return snap.exists() ? fromSharedDoc(snap.data()) : null;
-      } catch {
-        return null; // no longer a member, or no longer shared
+      } catch (e) {
+        if ((e as { code?: string }).code === 'permission-denied') return null; // no longer a member, or no longer shared
+        throw e;
       }
     },
   });
@@ -51,6 +53,16 @@ export default function SharedBookingScreen() {
       <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
         <WalletHeader title="Booking" onBack={handleBack} />
         <View style={styles.body}><SkeletonCard height={160} radius={BorderRadius.xl} /></View>
+      </View>
+    );
+  }
+
+  // Undefined = it never loaded (failed or offline); null = we know it isn't shared.
+  if (booking === undefined) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <WalletHeader title="Booking" onBack={handleBack} />
+        <View style={styles.centered}><LoadErrorState title="Couldn't load this booking" onRetry={refetch} /></View>
       </View>
     );
   }

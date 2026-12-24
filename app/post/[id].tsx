@@ -238,7 +238,8 @@ function CommentRow({
           </Text>
           <TouchableOpacity
             onPress={toggleLike}
-            style={styles.commentLikeBtn}
+            hitSlop={{ top: 6, bottom: 6 }}
+              style={styles.commentLikeBtn}
             accessibilityLabel={liked ? 'Unlike comment' : 'Like comment'}
             accessibilityState={{ selected: liked }}
           >
@@ -614,7 +615,8 @@ export default function PostDetailScreen() {
                   </Text>
                 )}
                 <TouchableOpacity
-                  style={styles.viewTripBtn}
+                  hitSlop={{ top: 6, bottom: 6 }}
+              style={styles.viewTripBtn}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push(`/trip/${post.tripId}`);
@@ -688,7 +690,7 @@ export default function PostDetailScreen() {
         <TextInput
           ref={inputRef}
           style={[styles.input, { color: colors.text.primary }]}
-          placeholder={replyingTo ? `Reply to ${replyingTo.authorDisplayName}…` : 'Add a comment...'}
+          placeholder={replyingTo ? `Reply to ${replyingTo.authorDisplayName}…` : 'Add a comment…'}
           placeholderTextColor={colors.text.tertiary}
           value={commentText}
           onChangeText={(t) => {
@@ -821,7 +823,7 @@ const styles = StyleSheet.create({
   },
   replyChipText: { flex: 1, fontSize: FontSize.sm },
   replyChipName: { fontWeight: FontWeight.semiBold },
-  replyChipClose: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
+  replyChipClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   commentAuthor: { fontSize: FontSize.sm, fontWeight: FontWeight.semiBold },
   commentText: { fontSize: FontSize.sm, lineHeight: 18 },
   commentTime: { fontSize: FontSize.xs },

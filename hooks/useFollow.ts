@@ -93,6 +93,7 @@ export function useFollow(followeeUid: string) {
   });
 
   const unfollow = useMutation({
+    meta: { failure: "Couldn't unfollow them" },
     mutationFn: () => unfollowUser(followerUid, followeeUid),
     onSuccess: invalidate,
   });

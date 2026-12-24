@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { deletePostConfirm } from '@/utils/postActions';
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -10,12 +11,15 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
+import { errorForPeople } from '@/utils/mutationFailure';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DraggableFlatList, { RenderItemParams } from 'react-native-draggable-flatlist';
-import { MapPin, Images, X } from 'phosphor-react-native';
+import { ImageBroken, MapPin, Images, X } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { usePost } from '@/hooks/usePost';
 import { useEditPost, PhotoItem } from '@/hooks/useEditPost';
@@ -36,7 +40,8 @@ export default function EditPostScreen() {
   const { colors } = useTheme();
   const uid = useAuthStore((s) => s.user?.uid ?? '');
 
-  const { data: post, isLoading } = usePost(id ?? null);
+  const postQuery = usePost(id ?? null);
+  const { data: post, isLoading, refetch } = postQuery;
   const isOwner = !!post && !!uid && post.authorUid === uid;
   const { updateCaption, updatePlace, updatePhotos, deletePost, isSaving, uploadProgress } = useEditPost(id ?? '');
 
@@ -138,7 +143,7 @@ export default function EditPostScreen() {
       }
       router.back();
     } catch (e: unknown) {
-      Alert.alert('Save failed', e instanceof Error ? e.message : 'Check your connection and try again.');
+      Alert.alert("Couldn't save your changes", errorForPeople(e));
     }
   }, [post, canSave, caption, placeName, photoItems, updateCaption, updatePlace, updatePhotos, router]);
 
@@ -156,12 +161,24 @@ export default function EditPostScreen() {
             await deletePost();
             router.navigate('/(tabs)/profile');
           } catch (e: unknown) {
-            Alert.alert('Delete failed', e instanceof Error ? e.message : 'Check your connection and try again.');
+            Alert.alert("Couldn't delete this post", errorForPeople(e));
           }
         },
       },
     ]);
   }, [post, deletePost, router]);
+
+  // Without this, a failed load (or a post deleted elsewhere) showed the loading skeleton forever.
+  if (!post && !isLoading) {
+    return (
+      <View style={[styles.loading, { backgroundColor: colors.background.primary, paddingTop: insets.top + Spacing['12'] }]}>
+        {loadFailed(postQuery) ? <LoadErrorState title="Couldn't load this post" onRetry={refetch} /> : (
+          <EmptyState icon={ImageBroken} title="This post isn't here" description="It may have been deleted." actionLabel="Go back"
+            onAction={handleCancel} actionHaptic="none" />
+        )}
+      </View>
+    );
+  }
 
   if (isLoading || !post) {
     return (

@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { Alert, View, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+import { SheetHandle, SheetSurface } from '@/components/ui/SheetSurface';
 import * as Haptics from 'expo-haptics';
 import { UsersThree, X, Check } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
@@ -10,6 +11,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useMutualFriends } from '@/hooks/useMutualFriends';
 import { useAuthorProfiles } from '@/hooks/useAuthorProfiles';
 import { useCreateDmThread } from '@/hooks/useDmThreads';
+import { FAILURE_HELP } from '@/utils/mutationFailure';
 import { Avatar } from '@/components/ui/Avatar';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
@@ -57,12 +59,13 @@ export function FriendPickerSheet({ visible, onClose, onCreated }: FriendPickerS
         setSelected([]);
         onCreated(result.threadId);
       },
+      onError: () => Alert.alert("Couldn't start that conversation", FAILURE_HELP),
     });
   }, [selected, createThread, onCreated]);
 
   const sheetContent = (
     <View style={styles.content}>
-      <View style={styles.handle} />
+      <SheetHandle colors={colors} />
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={[styles.eyebrow, { color: colors.brand.purple }]}>NEW MESSAGE</Text>
@@ -111,15 +114,8 @@ export function FriendPickerSheet({ visible, onClose, onCreated }: FriendPickerS
       )}
 
       {selected.length > 0 && (
-        <TouchableOpacity
-          onPress={handleStart}
-          disabled={createThread.isPending}
-          style={[styles.startBtn, { backgroundColor: colors.text.primary }]}
-        >
-          <Text style={[styles.startBtnText, { color: colors.background.primary }]}>
-            {selected.length === 1 ? 'Message' : `Start group (${selected.length})`}
-          </Text>
-        </TouchableOpacity>
+        <Button label={selected.length === 1 ? 'Message' : `Start group (${selected.length})`} size="lg" fullWidth haptic="none"
+          onPress={handleStart} loading={createThread.isPending} />
       )}
     </View>
   );
@@ -129,13 +125,9 @@ export function FriendPickerSheet({ visible, onClose, onCreated }: FriendPickerS
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={handleClose} />
         <View style={[styles.sheetWrap, { height: sheetHeight }]}>
-          {Platform.OS === 'ios' ? (
-            <BlurView intensity={90} tint="dark" style={styles.fill}>
-              {sheetContent}
-            </BlurView>
-          ) : (
-            <View style={[styles.fill, styles.androidBg]}>{sheetContent}</View>
-          )}
+          <SheetSurface colors={colors}>
+            {sheetContent}
+          </SheetSurface>
         </View>
       </View>
     </Modal>
@@ -150,16 +142,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     overflow: 'hidden',
   },
-  fill: { flex: 1 },
-  androidBg: { backgroundColor: 'rgba(10,10,26,0.97)' },
   content: { flex: 1, padding: Spacing['5'], gap: Spacing['3'] },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignSelf: 'center',
-  },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   headerText: { gap: 2 },
   eyebrow: { fontSize: FontSize.xs, fontWeight: FontWeight.semiBold, letterSpacing: 0.8, textTransform: 'uppercase' },
@@ -170,6 +153,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing['3'], paddingVertical: Spacing['3'], borderBottomWidth: StyleSheet.hairlineWidth },
   rowText: { flex: 1, fontSize: FontSize.sm, fontWeight: FontWeight.medium },
   checkCircle: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  startBtn: { paddingVertical: Spacing['4'], borderRadius: BorderRadius.full, alignItems: 'center' },
-  startBtnText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
 });

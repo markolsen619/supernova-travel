@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/services/firebase';
@@ -8,7 +9,7 @@ import type { TripSummary } from '@/utils/walletLink';
 /** Trips a booking can belong to: yours and ones you're on. Soonest-ending last; Dates TBD at the end. */
 export function useMyTrips(enabled = true) {
   const uid = useAuthStore((s) => s.user?.uid ?? null);
-  const { data: trips = [], isLoading } = useQuery({
+  const listQuery = useQuery({
     queryKey: ['myTrips', uid],
     enabled: enabled && !!uid,
     staleTime: 1000 * 60 * 2,
@@ -34,5 +35,6 @@ export function useMyTrips(enabled = true) {
       });
     },
   });
-  return { trips, isLoading };
+  const { data: trips = [], isLoading, refetch } = listQuery;
+  return { trips, isLoading, isError: loadFailed(listQuery), refetch };
 }

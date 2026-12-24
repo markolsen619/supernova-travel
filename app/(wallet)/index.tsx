@@ -22,6 +22,7 @@ import { BoardingPassCard } from '@/components/wallet/BoardingPassCard';
 import { ReservationCard } from '@/components/wallet/ReservationCard';
 import { LoyaltyCard } from '@/components/wallet/LoyaltyCard';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
@@ -49,15 +50,15 @@ export default function WalletHubScreen() {
   const [picked, setSegment] = useState<Segment | null>(null);
   const segment: Segment = picked ?? defaultSegment(isPro);
 
-  const { boardingPasses, isLoading: passesLoading } = useBoardingPasses();
-  const { reservations, isLoading: reservationsLoading } = useReservations();
+  const { boardingPasses, isLoading: passesLoading, isError: passesFailed, refetch: refetchPasses } = useBoardingPasses();
+  const { reservations, isLoading: reservationsLoading, isError: reservationsFailed, refetch: refetchReservations } = useReservations();
   // Linked items show their trip as an eyebrow; only fetch trips when something is linked.
   const anyLinked = boardingPasses.some((p) => p.tripId) || reservations.some((r) => r.tripId);
-  const { trips: myTrips, isLoading: tripsLoading } = useMyTrips(anyLinked || segment === 'trips');
+  const { trips: myTrips, isLoading: tripsLoading, isError: tripsFailed, refetch: refetchTrips } = useMyTrips(anyLinked || segment === 'trips');
   const myTripIds = useMemo(() => myTrips.map((t) => t.tripId), [myTrips]);
   const { shared: sharedBookings } = useSharedTripBookings(myTripIds, segment === 'trips');
   const tripTitleFor = (tripId?: string | null) => (tripId ? myTrips.find((t) => t.tripId === tripId)?.title : undefined);
-  const { loyaltyPrograms, isLoading: loyaltyLoading } = useLoyaltyPrograms();
+  const { loyaltyPrograms, isLoading: loyaltyLoading, isError: loyaltyFailed, refetch: refetchLoyalty } = useLoyaltyPrograms();
 
   const isLoading = passesLoading || reservationsLoading || loyaltyLoading;
 
@@ -115,6 +116,13 @@ export default function WalletHubScreen() {
 
   const openFindBookings = useCallback(() => router.push('/(wallet)/find-bookings'), []);
   const walletIsEmpty = boardingPasses.length === 0 && reservations.length === 0 && loyaltyPrograms.length === 0;
+
+  const retryLoad = useCallback(() => {
+    if (passesFailed) void refetchPasses();
+    if (reservationsFailed) void refetchReservations();
+    if (loyaltyFailed) void refetchLoyalty();
+    if (tripsFailed) void refetchTrips();
+  }, [passesFailed, reservationsFailed, loyaltyFailed, tripsFailed, refetchPasses, refetchReservations, refetchLoyalty, refetchTrips]);
 
   const currentSegmentIsEmpty =
     (segment === 'flights' && boardingPasses.length === 0) ||
@@ -253,6 +261,8 @@ export default function WalletHubScreen() {
             <SkeletonCard key={i} height={120} radius={BorderRadius.xl} />
           ))}
         </View>
+      ) : segment === 'trips' && tripsFailed && myTrips.length === 0 ? (
+        <LoadErrorState title="Couldn't load your trips" onRetry={retryLoad} />
       ) : segment === 'trips' ? (
         // Before the empty wallet: your trips, and what others share with them, show even when you've booked nothing.
         <WalletByTripList
@@ -263,6 +273,8 @@ export default function WalletHubScreen() {
           focusedTripId={focusActive ? focusedTripId : null}
           onToggleTrip={handleToggleTrip}
         />
+      ) : (walletIsEmpty || currentSegmentIsEmpty) && (passesFailed || reservationsFailed || loyaltyFailed) ? (
+        <LoadErrorState title="Couldn't load your wallet" onRetry={retryLoad} />
       ) : walletIsEmpty ? (
         <EmptyState
           icon={WalletIcon}

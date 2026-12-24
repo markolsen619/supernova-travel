@@ -65,6 +65,7 @@ export function useDeleteNotification() {
   const key = ['notifications', uid];
 
   return useMutation({
+    meta: { failure: "Couldn't remove that notification" },
     mutationFn: (notificationId: string) =>
       deleteDoc(doc(db, 'users', uid, 'notifications', notificationId)),
 

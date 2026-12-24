@@ -63,6 +63,7 @@ export function useRespondToFollowRequest() {
   const me = useAuthStore((s) => s.user?.uid ?? '');
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { failure: "Couldn't send your answer" },
     mutationFn: async (input: { requesterUid: string; accept: boolean }) => {
       const fn = httpsCallable<{ requesterUid: string; accept: boolean }, { status: string }>(functions, 'respondToFollowRequest');
       return (await fn(input)).data;

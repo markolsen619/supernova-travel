@@ -184,7 +184,8 @@ export function AddExpenseSheet({ visible, members, currentUid, onClose, onSubmi
                       <TouchableOpacity
                         key={value}
                         onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCategory(value); }}
-                        style={[
+                        hitSlop={{ top: 4, bottom: 4 }}
+              style={[
                           styles.chip,
                           {
                             backgroundColor: active ? `${colors.brand.purple}1F` : colors.background.sunken,

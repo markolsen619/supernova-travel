@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,7 @@ import { EXPENSE_ICONS } from '@/constants/icons';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import type { Expense } from '@/types';
+import { FAILURE_HELP } from '@/utils/mutationFailure';
 import { requireOnline } from '@/services/offline';
 import { KeyboardLift } from '@/components/ui/KeyboardLift';
 
@@ -84,8 +85,12 @@ export default function BudgetScreen() {
     if (!requireOnline()) return;
     const parsed = parseFloat(budgetInput);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await setBudget.mutateAsync(Number.isNaN(parsed) || parsed <= 0 ? null : parsed);
-    setEditingBudget(false);
+    try {
+      await setBudget.mutateAsync(Number.isNaN(parsed) || parsed <= 0 ? null : parsed);
+      setEditingBudget(false);
+    } catch {
+      Alert.alert("Couldn't save your budget", FAILURE_HELP); // the field stays open with what they typed
+    }
   }, [id, budgetInput, setBudget]);
 
   const handleAddExpense = useCallback(
@@ -100,7 +105,11 @@ export default function BudgetScreen() {
     (expenseId: string) => {
       if (!requireOnline()) return;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      deleteExpense.mutate(expenseId);
+      // Shared money, no undo: one stray tap shouldn't change what everyone owes.
+      Alert.alert('Delete this expense?', 'It goes for everyone on the trip.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteExpense.mutate(expenseId) },
+      ]);
     },
     [deleteExpense],
   );

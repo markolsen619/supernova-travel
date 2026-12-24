@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { clearWidget } from '@/services/widgetData';
 import { Stack, router, useNavigationContainerRef } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { FAILURE_HELP, mutationFailure } from '@/utils/mutationFailure';
+import { MutationCache, QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { onAuthStateChanged } from 'firebase/auth';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
@@ -20,7 +21,7 @@ import { useAiConsentStore } from '@/stores/useAiConsentStore';
 import { useTheme } from '@/hooks/useTheme';
 import { resolveAuthRoute } from '@/utils/authRoute';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { SplashOverlay } from '@/components/SplashOverlay';
 import { useRevenueCatSync } from '@/hooks/useRevenueCatSync';
 import { useNotificationRouting } from '@/hooks/useNotificationRouting';
@@ -49,6 +50,13 @@ Notifications.setNotificationHandler({
 });
 
 const queryClient = new QueryClient({
+  // An action that fails says so (utils/mutationFailure); before this, a failed delete or invite did nothing at all.
+  mutationCache: new MutationCache({
+    onError: (_error, _variables, _context, mutation) => {
+      const title = mutationFailure(mutation.meta);
+      if (title) Alert.alert(title, FAILURE_HELP);
+    },
+  }),
   defaultOptions: {
     queries: { staleTime: 1000 * 60 * 2, retry: 2 },
   },

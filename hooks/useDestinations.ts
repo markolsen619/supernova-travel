@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useMemo } from 'react';
 import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
 import { useQuery } from '@tanstack/react-query';
@@ -17,20 +18,20 @@ async function fetchDestinations(): Promise<Destination[]> {
 }
 
 /** The whole catalog, once: ~30 reads, cached 12 h (it changes daily at most). */
-export function useDestinations(): { destinations: Destination[]; isLoading: boolean; isError: boolean } {
-  const { data, isLoading, isError } = useQuery({
+export function useDestinations(): { destinations: Destination[]; isLoading: boolean; isError: boolean; refetch: () => void } {
+  const listQuery = useQuery({
     queryKey: ['destinations'],
     queryFn: fetchDestinations,
     staleTime: TWELVE_HOURS,
   });
-  return { destinations: data ?? [], isLoading, isError };
+  return { destinations: listQuery.data ?? [], isLoading: listQuery.isLoading, isError: loadFailed(listQuery), refetch: listQuery.refetch };
 }
 
 /** One destination, from the same cached catalog — a cold deep link loads it too. */
-export function useDestination(slug: string): { destination: Destination | null; isLoading: boolean } {
-  const { destinations, isLoading } = useDestinations();
+export function useDestination(slug: string): { destination: Destination | null; isLoading: boolean; isError: boolean; refetch: () => void } {
+  const { destinations, isLoading, isError, refetch } = useDestinations();
   const destination = useMemo(() => findDestination(destinations, slug), [destinations, slug]);
-  return { destination, isLoading };
+  return { destination, isLoading, isError, refetch };
 }
 
 /**

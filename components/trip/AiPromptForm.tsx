@@ -276,7 +276,8 @@ export function AiPromptForm({
             return (
               <TouchableOpacity
                 key={option.value}
-                style={[
+                hitSlop={{ top: 4, bottom: 4 }}
+              style={[
                   styles.stylePill,
                   { backgroundColor: active ? `${colors.brand.purple}1F` : colors.background.card, borderColor: active ? colors.brand.purple : colors.background.cardBorder },
                 ]}
@@ -308,7 +309,8 @@ export function AiPromptForm({
             return (
               <TouchableOpacity
                 key={option.value}
-                style={[
+                hitSlop={{ top: 4, bottom: 4 }}
+              style={[
                   styles.stylePill,
                   { backgroundColor: active ? `${colors.brand.purple}1F` : colors.background.card, borderColor: active ? colors.brand.purple : colors.background.cardBorder },
                 ]}
@@ -340,7 +342,8 @@ export function AiPromptForm({
               <TouchableOpacity
                 key={option.value}
                 disabled={unavailable}
-                style={[
+                hitSlop={{ top: 4, bottom: 4 }}
+              style={[
                   unavailable && { opacity: 0.4 },
                   styles.stylePill,
                   { backgroundColor: active ? `${colors.brand.purple}1F` : colors.background.card, borderColor: active ? colors.brand.purple : colors.background.cardBorder },

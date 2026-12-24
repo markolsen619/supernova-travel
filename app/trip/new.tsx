@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  Modal,
   Animated,
   Keyboard,
 } from 'react-native';
@@ -31,7 +30,7 @@ import { PlaceSelection } from '@/hooks/usePlaceAutocomplete';
 import { DestinationPicker } from '@/components/ui/DestinationPicker';
 import { DestinationListEditor } from '@/components/trip/DestinationListEditor';
 import { TripVisibility, Destination } from '@/types';
-import type { ThemeColors } from '@/constants/colors';
+import { errorForPeople } from '@/utils/mutationFailure';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { VISIBILITY_ICONS } from '@/constants/icons';
@@ -230,7 +229,7 @@ function Step3Details({ title, description, visibility, tagsInput, setTitle, set
           style={[step.input, step.textarea, { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder, color: colors.text.primary }]}
           value={description}
           onChangeText={setDescription}
-          placeholder="Share what you're planning..."
+          placeholder="Share what you're planning…"
           placeholderTextColor={colors.text.tertiary}
           multiline
           numberOfLines={4}
@@ -657,7 +656,7 @@ export default function NewTripScreen() {
       Keyboard.dismiss();
       setTimeout(() => openCreatedTrip(newId), 150);
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'The trip didn\'t save. Try again.';
+      const message = errorForPeople(e, "The trip didn't save. Try again.");
       setCreateError(message);
       setCreating(false);
     }

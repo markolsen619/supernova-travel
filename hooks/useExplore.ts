@@ -40,13 +40,15 @@ export async function fetchUserSuggestions(): Promise<UserProfile[]> {
 export function useExplore(): {
   trips: Trip[];
   tripsLoading: boolean;
+  tripsFailed: boolean;
+  refetchTrips: () => void;
   suggestions: UserProfile[];
   suggestionsLoading: boolean;
 } {
   const currentUid = useAuthStore((s) => s.user?.uid ?? null);
 
   const moderation = useModeration();
-  const { data: allTrips = [], isLoading: tripsLoading } = usePublicTrips(20);
+  const { data: allTrips = [], isLoading: tripsLoading, isError: tripsFailed, refetch: refetchTrips } = usePublicTrips(20);
   const trips = useMemo(
     () =>
       // Only trips with a real itinerary (2026-10-25): an empty "Trip to Rome" disappoints whoever opens it.
@@ -69,5 +71,5 @@ export function useExplore(): {
     [rawSuggestions, currentUid, moderation],
   );
 
-  return { trips, tripsLoading, suggestions, suggestionsLoading };
+  return { trips, tripsLoading, tripsFailed, refetchTrips, suggestions, suggestionsLoading };
 }

@@ -162,7 +162,7 @@ export default function PlaceReviewScreen() {
               <TouchableOpacity
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setPhotos((cur) => cur.filter((u) => u !== uri)); }}
                 style={[styles.removePhoto, { backgroundColor: colors.background.elevated }]}
-                hitSlop={8}
+                hitSlop={10}
                 accessibilityLabel="Remove photo"
               >
                 <X size={12} color={colors.text.primary} weight="bold" />

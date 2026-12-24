@@ -11,16 +11,16 @@
  * lookup built for TripCard authors) rather than a new user-search flow.
  *
  * Same floating bottom-sheet chrome as JournalSheet: Modal → backdrop →
- * BlurView(tint="dark", always — a frosted glass card reads consistently
- * whether the page under it is light chrome or the dark map) → content.
+ * SheetSurface (frosted dark on dark, solid card in light) → content.
  * Uses an explicit `height`, not `maxHeight` — see JournalSheet's sheetHeight
  * comment for why a FlashList inside a BlurView needs a resolved size.
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+import { SheetHandle, SheetSurface } from '@/components/ui/SheetSurface';
 import * as Haptics from 'expo-haptics';
 import { LinkSimple, UsersThree, X } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
@@ -121,7 +121,7 @@ export function InviteFriendsSheet({ visible, tripId, collaborators, onClose, co
 
   const sheetContent = (
     <View style={styles.content}>
-      <View style={styles.handle} />
+      <SheetHandle colors={colors} />
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={[styles.eyebrow, { color: colors.brand.purple }]}>INVITE</Text>
@@ -132,16 +132,8 @@ export function InviteFriendsSheet({ visible, tripId, collaborators, onClose, co
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity
-        onPress={handleShareLink}
-        disabled={links.sharing}
-        style={styles.linkBtn}
-        accessibilityRole="button"
-        accessibilityLabel="Invite with a link"
-      >
-        {links.sharing ? <ActivityIndicator color="#1F1C19" /> : <LinkSimple size={18} color="#1F1C19" weight="bold" />}
-        <Text style={styles.linkBtnText}>Invite with a link</Text>
-      </TouchableOpacity>
+      <Button label="Invite with a link" icon={LinkSimple} size="lg" fullWidth haptic="none" colors={colors}
+        onPress={handleShareLink} loading={links.sharing} />
       <Text style={[styles.linkNote, { color: linkError ? colors.semantic.error : colors.text.tertiary }]}>
         {linkError ? "Couldn't make a link. Check your connection and try again." : 'Works once, for one person, for 30 days.'}
       </Text>
@@ -180,15 +172,8 @@ export function InviteFriendsSheet({ visible, tripId, collaborators, onClose, co
                   <Text style={[styles.pendingText, { color: colors.text.tertiary }]}>Invited</Text>
                 </View>
               ) : (
-                <TouchableOpacity
-                  onPress={() => handleInvite(item.uid)}
-                  disabled={inviteFriend.isPending}
-                  style={[styles.inviteBtn, { backgroundColor: colors.brand.purple }]}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  accessibilityLabel={`Invite ${item.name}`}
-                >
-                  <Text style={styles.inviteBtnText}>Invite</Text>
-                </TouchableOpacity>
+                <Button size="sm" variant="secondary" colors={colors} label="Invite" haptic="none" accessibilityLabel={`Invite ${item.name}`}
+                  onPress={() => handleInvite(item.uid)} disabled={inviteFriend.isPending} />
               )}
             </View>
           )}
@@ -202,13 +187,9 @@ export function InviteFriendsSheet({ visible, tripId, collaborators, onClose, co
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={handleClose} />
         <View style={[styles.sheetWrap, { height: sheetHeight }]}>
-          {Platform.OS === 'ios' ? (
-            <BlurView intensity={90} tint="dark" style={styles.fill}>
-              {sheetContent}
-            </BlurView>
-          ) : (
-            <View style={[styles.fill, styles.androidBg]}>{sheetContent}</View>
-          )}
+          <SheetSurface colors={colors}>
+            {sheetContent}
+          </SheetSurface>
         </View>
       </View>
     </Modal>
@@ -223,18 +204,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     overflow: 'hidden',
   },
-  fill: { flex: 1 },
-  androidBg: { backgroundColor: 'rgba(10,10,26,0.97)' },
 
   content: { flex: 1, padding: Spacing['5'], gap: Spacing['3'] },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: Spacing['1'],
-  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing['3'] },
   headerText: { flex: 1 },
   eyebrow: {
@@ -245,11 +216,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
 
-  linkBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing['2'],
-    minHeight: 50, borderRadius: BorderRadius.md, backgroundColor: '#FBF9F5', marginTop: Spacing['1'],
-  },
-  linkBtnText: { color: '#1F1C19', fontSize: FontSize.base, fontWeight: FontWeight.semiBold },
   linkNote: { fontSize: FontSize.sm, textAlign: 'center' },
   waitingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing['1'] },
   waitingText: { fontSize: FontSize.sm },
@@ -269,16 +235,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing['3'],
   },
   rowText: { flex: 1, fontSize: FontSize.base, fontWeight: FontWeight.semiBold },
-  inviteBtn: {
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: Spacing['4'],
-    paddingVertical: Spacing['2'],
-  },
-  inviteBtnText: {
-    color: '#ffffff',
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.bold,
-  },
   pendingPill: {
     paddingHorizontal: Spacing['3'],
     paddingVertical: Spacing['2'],

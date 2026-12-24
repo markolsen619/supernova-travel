@@ -6,10 +6,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+import { SheetHandle, SheetSurface } from '@/components/ui/SheetSurface';
 import * as Haptics from 'expo-haptics';
 import { CheckCircle, MapPin, Plus, X } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
@@ -212,19 +211,11 @@ export function AddToTripSheet({ visible, place, onClose, colors: colorsOverride
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={styles.sheetWrap}>
-          {Platform.OS === 'ios' ? (
-            <BlurView intensity={90} tint="dark" style={styles.fill}>
-              <SheetBody onClose={onClose} colors={colors}>
-                {content()}
-              </SheetBody>
-            </BlurView>
-          ) : (
-            <View style={[styles.fill, styles.androidBg]}>
-              <SheetBody onClose={onClose} colors={colors}>
-                {content()}
-              </SheetBody>
-            </View>
-          )}
+          <SheetSurface colors={colors}>
+            <SheetBody onClose={onClose} colors={colors}>
+              {content()}
+            </SheetBody>
+          </SheetSurface>
         </View>
       </View>
     </Modal>
@@ -242,10 +233,10 @@ function SheetBody({
 }) {
   return (
     <View style={styles.body}>
-      <View style={styles.handle} />
+      <SheetHandle colors={colors} />
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Add to Trip</Text>
-        <TouchableOpacity onPress={onClose} hitSlop={12}>
+        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Add to trip</Text>
+        <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
           <X size={20} color={colors.text.tertiary} weight="bold" />
         </TouchableOpacity>
       </View>
@@ -263,17 +254,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     overflow: 'hidden',
   },
-  fill: { flex: 1 },
-  androidBg: { backgroundColor: 'rgba(10,10,26,0.97)' },
 
   body: { padding: Spacing['5'], gap: Spacing['4'], minHeight: 220 },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 2,
-    alignSelf: 'center',
-  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
 

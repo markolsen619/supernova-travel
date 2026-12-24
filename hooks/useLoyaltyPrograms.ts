@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc, doc, updateDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import { db } from '@/services/firebase';
@@ -8,7 +9,7 @@ export function useLoyaltyPrograms() {
   const uid = useAuthStore((s) => s.user?.uid ?? null);
   const queryClient = useQueryClient();
 
-  const { data: loyaltyPrograms = [], isLoading } = useQuery({
+  const listQuery = useQuery({
     queryKey: ['loyaltyPrograms', uid],
     enabled: !!uid,
     staleTime: 1000 * 60 * 2,
@@ -23,6 +24,7 @@ export function useLoyaltyPrograms() {
       return snap.docs.map((d) => ({ id: d.id, ...d.data() } as LoyaltyProgram));
     },
   });
+  const { data: loyaltyPrograms = [], isLoading, refetch } = listQuery;
 
   const addProgram = useMutation({
     mutationFn: async (program: Omit<LoyaltyProgram, 'id'>) => {
@@ -39,11 +41,12 @@ export function useLoyaltyPrograms() {
   });
 
   const deleteProgram = useMutation({
+    meta: { failure: "Couldn't delete this loyalty program" },
     mutationFn: async (programId: string) => {
       await deleteDoc(doc(db, 'loyalty_programs', programId));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['loyaltyPrograms', uid] }),
   });
 
-  return { loyaltyPrograms, isLoading, addProgram, updateProgram, deleteProgram };
+  return { loyaltyPrograms, isLoading, isError: loadFailed(listQuery), refetch, addProgram, updateProgram, deleteProgram };
 }

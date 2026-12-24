@@ -31,6 +31,7 @@ import { useCreateDmThread } from '@/hooks/useDmThreads';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FAILURE_HELP } from '@/utils/mutationFailure';
 import { SkeletonBlock, SkeletonText } from '@/components/ui/Skeleton';
 import { PostsGrid } from '@/components/profile/PostsGrid';
 import { TripsGrid } from '@/components/profile/TripsGrid';
@@ -93,7 +94,7 @@ export default function UserProfileScreen() {
   // No manual haptic here — Button's variant="primary" default (medium)
   // covers it; a second call here would double-buzz.
   const handleFollow = useCallback(() => {
-    follow.mutate();
+    follow.mutate(undefined, { onError: () => Alert.alert("Couldn't follow them", FAILURE_HELP) });
   }, [follow]);
 
   // ── Private accounts ──
@@ -125,6 +126,7 @@ export default function UserProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     createThread.mutate([uid], {
       onSuccess: (result) => router.push(`/messages/${result.threadId}`),
+      onError: () => Alert.alert("Couldn't start that conversation", FAILURE_HELP),
     });
   }, [uid, createThread]);
 

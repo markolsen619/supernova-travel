@@ -361,6 +361,7 @@ function ProfileScreenContent() {
             <TouchableOpacity
               key={f}
               onPress={() => handleFilterPress(f)}
+              hitSlop={{ top: 4, bottom: 4 }}
               style={[
                 styles.filterChip,
                 {
@@ -514,6 +515,8 @@ function ProfileScreenContent() {
                 { width: postCell, height: postCell, backgroundColor: colors.background.sunken },
               ]}
               onPress={() => handlePostPress(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={item.caption ? `Post: ${item.caption}` : 'Open post'}
               activeOpacity={0.85}
             >
               {gridImageUrl(item) ? (

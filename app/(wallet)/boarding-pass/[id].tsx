@@ -13,6 +13,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AirplaneTilt } from 'phosphor-react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
+import { SkeletonCard } from '@/components/ui/Skeleton';
 import { BookingTripRow } from '@/components/wallet/BookingTripRow';
 import { FromEmail } from '@/components/wallet/FromEmail';
 import { TripSuggestionCard } from '@/components/wallet/TripSuggestionCard';
@@ -96,7 +98,7 @@ function FlippableCard({ pass }: { pass: BoardingPass }) {
 export default function BoardingPassDetailScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { boardingPasses, deletePass, updatePass } = useBoardingPasses();
+  const { boardingPasses, isLoading, isError, refetch, deletePass, updatePass } = useBoardingPasses();
 
   const pass = boardingPasses.find((p) => p.id === id);
 
@@ -160,6 +162,20 @@ export default function BoardingPassDetailScreen() {
       .catch(() => Alert.alert("We couldn't merge those", 'Check your connection and try again.'));
   }, [id, boardingPasses, queryClient]);
   const handleOpenOther = useCallback((otherId: string) => router.push(`/(wallet)/boarding-pass/${otherId}`), []);
+
+  // Opened cold from a notification or the widget, the list isn't here yet: that isn't "not found".
+  if (!pass && (isLoading || isError)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <WalletHeader title="Boarding pass" onBack={handleBack} />
+        {isLoading ? (
+          <View style={{ paddingHorizontal: 20, paddingTop: 16 }}><SkeletonCard height={200} radius={20} /></View>
+        ) : (
+          <View style={styles.centered}><LoadErrorState title="Couldn't load this pass" onRetry={refetch} /></View>
+        )}
+      </View>
+    );
+  }
 
   if (!pass) {
     return (

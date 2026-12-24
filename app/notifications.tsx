@@ -1,10 +1,11 @@
 import { useRespondToFollowRequest } from '@/hooks/useFollowRequests';
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Pressable, Alert } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, ArrowLeft, Compass, Check, X, ChatCircleDots, Plus, EnvelopeSimple, BellSimple } from 'phosphor-react-native';
+import { Bell, ArrowLeft, Compass, Check, ChatCircleDots, Plus, EnvelopeSimple, BellSimple } from 'phosphor-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -21,6 +22,7 @@ import { useModeration } from '@/hooks/useModeration';
 import { isThreadVisible, notificationActorUid } from '@/utils/moderation';
 import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonListRow } from '@/components/ui/Skeleton';
 import { FontSize, FontWeight } from '@/constants/typography';
 import { Spacing, BorderRadius } from '@/constants/spacing';
@@ -54,7 +56,7 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const moderation = useModeration();
-  const { data: allNotifications = [], isLoading } = useNotifications();
+  const { data: allNotifications = [], isLoading, isError, refetch } = useNotifications();
   // Nothing from someone you blocked: no likes, comments, or invites.
   const notifications = useMemo(
     () =>
@@ -97,7 +99,7 @@ export default function NotificationsScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const myUid = useAuthStore((s) => s.user?.uid ?? '');
   const markRead = useMarkNotificationsRead();
-  const { data: allThreads = [], isLoading: threadsLoading } = useDmThreads();
+  const { data: allThreads = [], isLoading: threadsLoading, isError: threadsFailed, refetch: refetchThreads } = useDmThreads();
   const threads = useMemo(
     () => allThreads.filter((t) => isThreadVisible(t, myUid, moderation)),
     [allThreads, myUid, moderation],
@@ -247,24 +249,10 @@ export default function NotificationsScreen() {
                 </Text>
               ) : (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    onPress={() => handleRespond(item as AppNotification & { type: 'trip_invite' }, true)}
-                    style={[styles.acceptBtn, { backgroundColor: colors.brand.purple }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                    accessibilityLabel="Accept invite"
-                  >
-                    <Check size={14} color="#ffffff" weight="bold" />
-                    <Text style={styles.acceptText}>Accept</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleRespond(item as AppNotification & { type: 'trip_invite' }, false)}
-                    style={[styles.declineBtn, { backgroundColor: colors.background.sunken }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                    accessibilityLabel="Decline invite"
-                  >
-                    <X size={14} color={colors.text.secondary} weight="bold" />
-                    <Text style={[styles.declineText, { color: colors.text.secondary }]}>Decline</Text>
-                  </TouchableOpacity>
+                  <Button size="sm" icon={Check} label="Accept" haptic="none" accessibilityLabel={`Accept invite to ${item.tripTitle}`}
+                    onPress={() => handleRespond(item as AppNotification & { type: 'trip_invite' }, true)} />
+                  <Button size="sm" variant="secondary" label="Decline" haptic="none" accessibilityLabel={`Decline invite to ${item.tripTitle}`}
+                    onPress={() => handleRespond(item as AppNotification & { type: 'trip_invite' }, false)} />
                 </View>
               )}
             </View>
@@ -295,24 +283,10 @@ export default function NotificationsScreen() {
                 </Text>
               ) : (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    onPress={() => handleFollowRespond(item, true)}
-                    style={[styles.acceptBtn, { backgroundColor: colors.brand.purple }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                    accessibilityLabel={`Accept ${item.requesterName}'s follow request`}
-                  >
-                    <Check size={14} color="#ffffff" weight="bold" />
-                    <Text style={styles.acceptText}>Accept</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleFollowRespond(item, false)}
-                    style={[styles.declineBtn, { backgroundColor: colors.background.sunken }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                    accessibilityLabel={`Decline ${item.requesterName}'s follow request`}
-                  >
-                    <X size={14} color={colors.text.secondary} weight="bold" />
-                    <Text style={[styles.declineText, { color: colors.text.secondary }]}>Decline</Text>
-                  </TouchableOpacity>
+                  <Button size="sm" icon={Check} label="Accept" haptic="none" accessibilityLabel={`Accept ${item.requesterName}'s follow request`}
+                    onPress={() => handleFollowRespond(item, true)} />
+                  <Button size="sm" variant="secondary" label="Decline" haptic="none" accessibilityLabel={`Decline ${item.requesterName}'s follow request`}
+                    onPress={() => handleFollowRespond(item, false)} />
                 </View>
               )}
             </View>
@@ -535,6 +509,8 @@ export default function NotificationsScreen() {
           <View style={styles.list}>
             {[0, 1, 2].map((i) => <SkeletonListRow key={i} />)}
           </View>
+        ) : isError && allNotifications.length === 0 ? (
+          <View style={styles.empty}><LoadErrorState title="Couldn't load your activity" onRetry={refetch} /></View>
         ) : notifications.length === 0 ? (
           <View style={styles.empty}>
             <EmptyState
@@ -563,6 +539,8 @@ export default function NotificationsScreen() {
         <View style={styles.list}>
           {[0, 1, 2].map((i) => <SkeletonListRow key={i} />)}
         </View>
+      ) : threadsFailed && allThreads.length === 0 ? (
+        <View style={styles.empty}><LoadErrorState title="Couldn't load your messages" onRetry={refetchThreads} /></View>
       ) : threads.length === 0 ? (
         <View style={styles.empty}>
           <EmptyState
@@ -666,24 +644,6 @@ const styles = StyleSheet.create({
   iconBubble: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   resultText: { fontSize: FontSize.xs, marginTop: Spacing['1'] },
   actionRow: { flexDirection: 'row', gap: Spacing['2'], marginTop: Spacing['2'] },
-  acceptBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing['3'],
-    paddingVertical: Spacing['2'],
-    borderRadius: BorderRadius.full,
-  },
-  acceptText: { color: '#ffffff', fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  declineBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing['3'],
-    paddingVertical: Spacing['2'],
-    borderRadius: BorderRadius.full,
-  },
-  declineText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   tabRow: {
     flexDirection: 'row',
     gap: Spacing['2'],

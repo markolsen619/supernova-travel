@@ -25,6 +25,7 @@ import { TripCard } from '@/components/trip/TripCard';
 import { PlaceDetailSheet } from '@/components/search/PlaceDetailSheet';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { ScreenEntrance } from '@/components/ui/ScreenEntrance';
 import { SkeletonBlock, SkeletonCard } from '@/components/ui/Skeleton';
 import { TypeIconBubble } from '@/components/ui/TypeIconBubble';
@@ -47,7 +48,7 @@ export default function DestinationScreen() {
   const insets = useSafeAreaInsets();
   const { cardListColumns } = useLayout();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { destination, isLoading } = useDestination(slug ?? '');
+  const { destination, isLoading, isError, refetch } = useDestination(slug ?? '');
   const { editorial, community, isLoading: tripsLoading } = useDestinationTrips(slug ?? '');
   const allTrips = useMemo(() => [...editorial, ...community], [editorial, community]);
   const { data: authors = {} } = useAuthorProfiles(allTrips.map((t) => t.authorUid));
@@ -126,6 +127,15 @@ export default function DestinationScreen() {
           <SkeletonBlock width={220} height={30} />
           <SkeletonBlock height={52} radius={BorderRadius.lg} />
         </View>
+        {backButton}
+      </View>
+    );
+  }
+
+  if (!destination && isError) {
+    return (
+      <View style={[styles.fill, styles.center, { backgroundColor: colors.background.primary, paddingTop: insets.top }]}>
+        <LoadErrorState title="Couldn't load this destination" onRetry={refetch} />
         {backButton}
       </View>
     );

@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc, doc, updateDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import { db } from '@/services/firebase';
@@ -8,7 +9,7 @@ export function useReservations() {
   const uid = useAuthStore((s) => s.user?.uid ?? null);
   const queryClient = useQueryClient();
 
-  const { data: reservations = [], isLoading } = useQuery({
+  const listQuery = useQuery({
     queryKey: ['reservations', uid],
     enabled: !!uid,
     staleTime: 1000 * 60 * 2,
@@ -23,6 +24,7 @@ export function useReservations() {
       return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Reservation));
     },
   });
+  const { data: reservations = [], isLoading, refetch } = listQuery;
 
   const addReservation = useMutation({
     mutationFn: async (reservation: Omit<Reservation, 'id'>) => {
@@ -48,6 +50,7 @@ export function useReservations() {
   });
 
   const deleteReservation = useMutation({
+    meta: { failure: "Couldn't delete this reservation" },
     mutationFn: async (reservationId: string) => {
       await deleteDoc(doc(db, 'reservations', reservationId));
     },
@@ -58,5 +61,5 @@ export function useReservations() {
     },
   });
 
-  return { reservations, isLoading, addReservation, updateReservation, deleteReservation };
+  return { reservations, isLoading, isError: loadFailed(listQuery), refetch, addReservation, updateReservation, deleteReservation };
 }

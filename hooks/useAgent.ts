@@ -1,3 +1,4 @@
+import { errorForPeople } from '@/utils/mutationFailure';
 import { useCallback, useRef, useState } from 'react';
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -65,7 +66,7 @@ export function useAgent({ trip, enabled }: { surface: 'trip'; trip: TripWithDay
       await qc.invalidateQueries({ queryKey: ['agentQuota', uid] });
       if (details?.reason === 'monthly' && !details.fairUse) { setError((e as Error).message); return 'limit'; }
       lastFailed.current = { text: text.trim(), requestId };
-      setError((e as Error).message || "Nova couldn't answer right now. Try again.");
+      setError(errorForPeople(e, "Nova couldn't answer right now. Try again."));
       return 'error';
     } finally {
       setPending(null); setSending(false);

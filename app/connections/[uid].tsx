@@ -18,6 +18,7 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { useConnections } from '@/hooks/useConnections';
 import { UserSuggestion } from '@/components/explore/UserSuggestion';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonListRow } from '@/components/ui/Skeleton';
 import { SPRING } from '@/constants/motion';
 import { Spacing } from '@/constants/spacing';
@@ -42,7 +43,7 @@ export default function ConnectionsScreen() {
   const { data: viewerFollows = false } = useIsFollowing(isMe ? null : uid);
   // A private account's lists are for its followers.
   const locked = profileAccess({ viewerUid: myUid, ownerUid: uid, isPrivate: isPrivateAccount(profile), viewerFollows }) === 'locked';
-  const { users, isLoading } = useConnections(locked ? '' : uid, tab);
+  const { users, isLoading, isError, refetch } = useConnections(locked ? '' : uid, tab);
 
   // The list springs in on each switch.
   const listAnim = useRef(new Animated.Value(1)).current;
@@ -118,6 +119,8 @@ export default function ConnectionsScreen() {
           <View style={styles.skeletons}>
             {[0, 1, 2, 3, 4].map((i) => <SkeletonListRow key={i} />)}
           </View>
+        ) : isError && users.length === 0 ? (
+          <LoadErrorState title="Couldn't load this list" onRetry={refetch} style={styles.empty} />
         ) : users.length === 0 ? (
           <EmptyState
             icon={UsersThree}
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 11, fontWeight: FontWeight.medium, letterSpacing: 0.08 * 11 },
   title: { fontSize: 26, fontWeight: FontWeight.semiBold, letterSpacing: -0.02 * 26 },
   tabs: { flexDirection: 'row', marginHorizontal: Spacing['5'], borderRadius: 12, padding: 3, marginBottom: Spacing['5'] },
-  tab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   tabText: { fontSize: FontSize.sm, fontWeight: FontWeight.medium },
   skeletons: { paddingHorizontal: Spacing['5'], gap: Spacing['4'] },
   empty: { marginTop: Spacing['8'] },

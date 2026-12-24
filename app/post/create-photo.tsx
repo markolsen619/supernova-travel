@@ -9,6 +9,7 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import { errorForPeople } from '@/utils/mutationFailure';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -76,7 +77,7 @@ export default function CreatePhotoScreen() {
       if (router.canDismiss()) router.dismissAll();
       router.navigate(AFTER_POST_ROUTE); // Explore: its From travelers row shows the new post (Home has no feed now)
     } catch (e: unknown) {
-      Alert.alert('Upload failed', e instanceof Error ? e.message : 'Check your connection and try again.');
+      Alert.alert("Couldn't post your photos", errorForPeople(e));
     }
   }, [selectedUris, isUploading, caption, placeName, createPhotoPost]);
 
@@ -138,7 +139,7 @@ export default function CreatePhotoScreen() {
                 <TouchableOpacity
                   style={styles.removeBtn}
                   onPress={() => removePhoto(index)}
-                  hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
+                  hitSlop={12}
                   accessibilityLabel={`Remove photo ${index + 1}`}
                 >
                   <X size={12} color="#fff" weight="bold" />
