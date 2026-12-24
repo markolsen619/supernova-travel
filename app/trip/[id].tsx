@@ -76,9 +76,11 @@ import { BeforeYouGoSheet } from '@/components/trip/BeforeYouGoSheet';
 import { internationalCountries, showBeforeYouGo, tripCountries } from '@/utils/beforeYouGo';
 import { homeRegion } from '@/utils/homeRegion';
 import { HolidayLine } from '@/components/ui/HolidayLine';
+import { GoldenHourLine } from '@/components/ui/GoldenHourLine';
+import { useJetLag } from '@/hooks/useJetLag';
 import { dayCountry } from '@/utils/holidays';
 import { trainLink, type LegCity } from '@/utils/trainLinks';
-import { linkTemplatesFromEnv } from '@/utils/partnerLinks';
+import { PARTNER_TEMPLATES } from '@/utils/partnerLinks';
 import { manualSearchQuery, selectStopsToGround, typedStopMatches } from '@/utils/groundingQueue';
 import { tidyPlan } from '@/utils/tidyDays';
 import { venueTitle } from '@/utils/venueTitle';
@@ -193,9 +195,6 @@ function AnimatedDaySection({
  */
 const HEADER_ICON = LightColors.text.primary;
 
-
-// Affiliate link templates (spec 2026-11-12) — build settings; unset = plain links.
-const PARTNER_TEMPLATES = linkTemplatesFromEnv(process.env);
 export default function TripDetailScreen() {
   const { id, video, wishVideo, wishPlace, beforeYouGo } = useLocalSearchParams<{ id: string; video?: string; wishVideo?: string; wishPlace?: string; beforeYouGo?: string }>();
   const router = useRouter();
@@ -448,7 +447,8 @@ export default function TripDetailScreen() {
   // opens the trip with ?beforeYouGo=1.
   const bygHome = useMemo(() => homeRegion(Intl.DateTimeFormat().resolvedOptions().locale), []);
   const bygCountries = useMemo(() => (trip ? internationalCountries(tripCountries(trip), bygHome) : []), [trip, bygHome]);
-  const showByg = !!trip && showBeforeYouGo(trip as never, tourToday, canEditItinerary, bygHome);
+  const jetLag = useJetLag(trip ?? null, tripBookings, tourToday, canEditItinerary);
+  const showByg = !!trip && showBeforeYouGo(trip as never, tourToday, canEditItinerary, bygHome, jetLag !== null);
   const [bygVisible, setBygVisible] = useState(false);
   // From Home's eSIM line (?beforeYouGo=1): open once the screen has finished animating in — a Modal presented while
   // this modal is still presenting can fail silently on iOS (final review I4).
@@ -756,7 +756,7 @@ export default function TripDetailScreen() {
   const placeBooking = useMemo(() => {
     if (!trip || !placeActivity) return null;
     const dayIndex = trip.days.findIndex((d) => d.activities.some((a) => a.id === placeActivity.id));
-    const near = destinationAt(trip, dayIndex >= 0 ? (dayDestinationIndices[dayIndex] ?? 0) : 0).name;
+    const city = destinationAt(trip, dayIndex >= 0 ? (dayDestinationIndices[dayIndex] ?? 0) : 0);
     const tripStart = trip.startDate ? trip.startDate.toDate() : null;
     const tripEnd = trip.endDate ? trip.endDate.toDate() : null;
     const stay = placeActivity.type === 'hotel'
@@ -768,7 +768,8 @@ export default function TripDetailScreen() {
       : { checkIn: tripStart, checkOut: tripEnd };
     return {
       type: placeActivity.type,
-      near,
+      near: city.name,
+      countryCode: city.countryCode,
       checkIn: stay.checkIn ? toCalendarDate(stay.checkIn) : null,
       checkOut: stay.checkOut ? toCalendarDate(stay.checkOut) : null,
     };
@@ -1273,7 +1274,16 @@ export default function TripDetailScreen() {
                       const c = [trip.destination, ...(trip.additionalDestinations ?? [])][day.destinationIndex ?? 0] ?? trip.destination;
                       return <DayWeatherBadge lat={c.lat} lng={c.lng} date={dayDateFor(tripStartDay, day.dayNumber)} />;
                     })()}
-                    notice={<HolidayLine countryCode={dayCountry(trip, day.destinationIndex)} date={dayDateFor(tripStartDay, day.dayNumber)} />}
+                    notice={(() => {
+                      const c = [trip.destination, ...(trip.additionalDestinations ?? [])][day.destinationIndex ?? 0] ?? trip.destination;
+                      const date = dayDateFor(tripStartDay, day.dayNumber);
+                      return (
+                        <>
+                          <HolidayLine countryCode={dayCountry(trip, day.destinationIndex)} date={date} />
+                          <GoldenHourLine countryCode={c.countryCode ?? null} lat={c.lat} lng={c.lng} date={date} />
+                        </>
+                      );
+                    })()}
                     onReorderActivities={canEditItinerary ? handleReorderActivities : undefined}
                     onDeleteDay={canEditItinerary ? () => (ci !== undefined && routeSaved ? deleteDayInCity(day, ci) : handleDeleteDay(day)) : undefined}
                     resolvingActivityId={resolvingActivityId}
@@ -1657,7 +1667,7 @@ export default function TripDetailScreen() {
             onPress={openByg}
             style={[styles.chip, { backgroundColor: colors.background.sunken }]}
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-            accessibilityLabel="Before you go: plugs, money, tipping and emergency numbers"
+            accessibilityLabel={jetLag ? (bygCountries.length > 0 ? 'Before you go: jet lag, plugs, money, tipping and emergency numbers' : 'Before you go: jet lag') : 'Before you go: plugs, money, tipping and emergency numbers'}
           >
             <GlobeHemisphereWest size={13} color={colors.text.secondary} weight="duotone" />
             <Text style={[styles.chipText, { color: colors.text.primary }]}>Before you go</Text>
@@ -1952,7 +1962,7 @@ export default function TripDetailScreen() {
       <BookedSomethingSheet target={bookedTarget} tripId={trip.id} days={sortedDays} startDay={tripStartDay} onClose={() => setBookedTarget(null)} />
       {canEditItinerary && <AgentSheet visible={agentOpen} trip={trip} onClose={() => setAgentOpen(false)} />}
       <CalendarSheet visible={calendarVisible} onClose={() => setCalendarVisible(false)} />
-      <BeforeYouGoSheet visible={bygVisible && showByg} countries={bygCountries} home={bygHome} onClose={closeByg} />
+      <BeforeYouGoSheet visible={bygVisible && showByg} countries={bygCountries} home={bygHome} jetLag={jetLag} onClose={closeByg} />
       <TripMembersSheet
         visible={membersOpen}
         onClose={() => setMembersOpen(false)}

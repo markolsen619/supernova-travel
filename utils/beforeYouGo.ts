@@ -51,10 +51,10 @@ export function countryRows(code: string, home: string | null): { code: string; 
   return { code, name: c.name, rows };
 }
 
-/** Upcoming or current (undated = upcoming), members only, at least one known international country. */
-export function showBeforeYouGo(trip: CountryTrip & SpanTrip, today: string, isMember: boolean, home: string | null): boolean {
+/** Upcoming or current (undated = upcoming), members only, at least one known international country or a jet lag card. */
+export function showBeforeYouGo(trip: CountryTrip & SpanTrip, today: string, isMember: boolean, home: string | null, hasJetLag = false): boolean {
   if (!isMember) return false;
   const { end } = tripSpan(trip);
   if (end && end < today) return false;
-  return internationalCountries(tripCountries(trip), home).some((c) => COUNTRY_INFO[c]);
+  return hasJetLag || internationalCountries(tripCountries(trip), home).some((c) => COUNTRY_INFO[c]);
 }

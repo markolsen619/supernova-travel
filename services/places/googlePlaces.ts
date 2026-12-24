@@ -426,6 +426,9 @@ export function tier2FieldsFromRaw(place: RawTier2Place): Partial<EnrichedPlace>
  * session already closed when the Tier 1 Details call fired on selection).
  */
 export async function enrichPlaceById(placeId: string): Promise<Partial<EnrichedPlace> | null> {
+  // A stop placed by Mapbox has no Google id ('', utils/activityPlace.ts): nothing to look up.
+  if (!placeId) return null;
+
   // Shared cross-user cache first. This is the app's costliest call — the
   // tier2 mask puts it in the Atmosphere SKU — and without this every user
   // paid it again for every place, every session. See placeCache.ts.

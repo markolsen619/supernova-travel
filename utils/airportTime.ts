@@ -21,7 +21,7 @@ export function airportZone(iata: string | null | undefined): string | null {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Offset of `zone` from UTC at `ms`, in minutes. */
-function offsetMinutes(ms: number, zone: string): number {
+export function offsetMinutes(ms: number, zone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
   }).formatToParts(new Date(ms));
