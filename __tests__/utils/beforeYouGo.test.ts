@@ -83,4 +83,12 @@ describe('showBeforeYouGo', () => {
   it('an undated trip counts as upcoming', () => {
     expect(showBeforeYouGo(trip(['CZ'], { startDay: null }), today, true, 'US')).toBe(true);
   });
+  it('a domestic trip shows it only with a jet lag card (New York to Hawaii)', () => {
+    expect(showBeforeYouGo(trip(['US']), today, true, 'US', false)).toBe(false);
+    expect(showBeforeYouGo(trip(['US']), today, true, 'US', true)).toBe(true);
+  });
+  it('a jet lag card never shows it to a non-member or on a past trip', () => {
+    expect(showBeforeYouGo(trip(['US']), today, false, 'US', true)).toBe(false);
+    expect(showBeforeYouGo(trip(['US'], { startDay: '2026-10-01' }), today, true, 'US', true)).toBe(false);
+  });
 });

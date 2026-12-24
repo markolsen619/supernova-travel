@@ -77,6 +77,7 @@ import { internationalCountries, showBeforeYouGo, tripCountries } from '@/utils/
 import { homeRegion } from '@/utils/homeRegion';
 import { HolidayLine } from '@/components/ui/HolidayLine';
 import { GoldenHourLine } from '@/components/ui/GoldenHourLine';
+import { useJetLag } from '@/hooks/useJetLag';
 import { dayCountry } from '@/utils/holidays';
 import { trainLink, type LegCity } from '@/utils/trainLinks';
 import { linkTemplatesFromEnv } from '@/utils/partnerLinks';
@@ -449,7 +450,8 @@ export default function TripDetailScreen() {
   // opens the trip with ?beforeYouGo=1.
   const bygHome = useMemo(() => homeRegion(Intl.DateTimeFormat().resolvedOptions().locale), []);
   const bygCountries = useMemo(() => (trip ? internationalCountries(tripCountries(trip), bygHome) : []), [trip, bygHome]);
-  const showByg = !!trip && showBeforeYouGo(trip as never, tourToday, canEditItinerary, bygHome);
+  const jetLag = useJetLag(trip ?? null, tripBookings, tourToday, canEditItinerary);
+  const showByg = !!trip && showBeforeYouGo(trip as never, tourToday, canEditItinerary, bygHome, jetLag !== null);
   const [bygVisible, setBygVisible] = useState(false);
   // From Home's eSIM line (?beforeYouGo=1): open once the screen has finished animating in — a Modal presented while
   // this modal is still presenting can fail silently on iOS (final review I4).
@@ -1667,7 +1669,7 @@ export default function TripDetailScreen() {
             onPress={openByg}
             style={[styles.chip, { backgroundColor: colors.background.sunken }]}
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-            accessibilityLabel="Before you go: plugs, money, tipping and emergency numbers"
+            accessibilityLabel={jetLag ? (bygCountries.length > 0 ? 'Before you go: jet lag, plugs, money, tipping and emergency numbers' : 'Before you go: jet lag') : 'Before you go: plugs, money, tipping and emergency numbers'}
           >
             <GlobeHemisphereWest size={13} color={colors.text.secondary} weight="duotone" />
             <Text style={[styles.chipText, { color: colors.text.primary }]}>Before you go</Text>
@@ -1962,7 +1964,7 @@ export default function TripDetailScreen() {
       <BookedSomethingSheet target={bookedTarget} tripId={trip.id} days={sortedDays} startDay={tripStartDay} onClose={() => setBookedTarget(null)} />
       {canEditItinerary && <AgentSheet visible={agentOpen} trip={trip} onClose={() => setAgentOpen(false)} />}
       <CalendarSheet visible={calendarVisible} onClose={() => setCalendarVisible(false)} />
-      <BeforeYouGoSheet visible={bygVisible && showByg} countries={bygCountries} home={bygHome} onClose={closeByg} />
+      <BeforeYouGoSheet visible={bygVisible && showByg} countries={bygCountries} home={bygHome} jetLag={jetLag} onClose={closeByg} />
       <TripMembersSheet
         visible={membersOpen}
         onClose={() => setMembersOpen(false)}

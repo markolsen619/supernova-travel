@@ -7,6 +7,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { countryRows, type CountryRow } from '@/utils/beforeYouGo';
 import { airaloUrl } from '@/utils/esim';
 import { linkTemplatesFromEnv } from '@/utils/partnerLinks';
+import { JetLagCard } from '@/components/trip/JetLagCard';
+import type { JetLagPlan } from '@/utils/jetLag';
 
 const TEMPLATES = linkTemplatesFromEnv(process.env);
 const ROW_ICONS: Record<CountryRow['kind'], Icon> = { plugs: Plug, money: Money, tipping: HandCoins, emergency: Phone, driving: Car, water: Drop };
@@ -14,9 +16,9 @@ const ROW_ICONS: Record<CountryRow['kind'], Icon> = { plugs: Plug, money: Money,
 /**
  * Before you go (spec docs/superpowers/specs/2026-11-12-trip-extras-design.md): one section per international country
  * on the trip — plugs vs home, money, tipping, emergency (tap to call), driving, tap water — and an Airalo eSIM link.
- * Built-in data, so it works offline.
+ * Built-in data, so it works offline. A jet lag card comes first when the time difference calls for one (spec 2026-12-23).
  */
-export function BeforeYouGoSheet({ visible, countries, home, onClose }: { visible: boolean; countries: string[]; home: string | null; onClose: () => void }) {
+export function BeforeYouGoSheet({ visible, countries, home, jetLag, onClose }: { visible: boolean; countries: string[]; home: string | null; jetLag: JetLagPlan | null; onClose: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const sections = useMemo(() => countries.map((code) => ({ ...countryRows(code, home), esim: airaloUrl(code, TEMPLATES) })), [countries, home]);
@@ -40,6 +42,7 @@ export function BeforeYouGoSheet({ visible, countries, home, onClose }: { visibl
         </View>
 
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+          {jetLag ? <JetLagCard plan={jetLag} /> : null}
           {sections.map((s) => (
             <View key={s.code} style={styles.country}>
               <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>{s.name.toUpperCase()}</Text>
