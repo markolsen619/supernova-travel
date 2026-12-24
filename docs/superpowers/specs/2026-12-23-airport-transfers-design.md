@@ -2,6 +2,8 @@
 
 **Status:** approved by the owner 2026-12-23. Ships in 1.2.4. Wording brought in line with the tested prototype the same day.
 
+> **On hold since 2026-12-23, not in 1.2.4.** Welcome Pickups allows partner links on desktop and mobile web only, not in apps. The rules for when a ride row shows still hold; the partner, the airport table and the links need replacing with a programme that allows in-app traffic.
+
 ## Why
 
 "How do I get from the airport?" is the first question of most trips, and the app already knows the flight. A booked ride earns a commission (Travelpayouts lists 8–9% for Welcome Pickups).
