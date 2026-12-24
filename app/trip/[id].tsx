@@ -80,7 +80,7 @@ import { GoldenHourLine } from '@/components/ui/GoldenHourLine';
 import { useJetLag } from '@/hooks/useJetLag';
 import { dayCountry } from '@/utils/holidays';
 import { trainLink, type LegCity } from '@/utils/trainLinks';
-import { linkTemplatesFromEnv } from '@/utils/partnerLinks';
+import { PARTNER_TEMPLATES } from '@/utils/partnerLinks';
 import { manualSearchQuery, selectStopsToGround, typedStopMatches } from '@/utils/groundingQueue';
 import { tidyPlan } from '@/utils/tidyDays';
 import { venueTitle } from '@/utils/venueTitle';
@@ -195,9 +195,6 @@ function AnimatedDaySection({
  */
 const HEADER_ICON = LightColors.text.primary;
 
-
-// Affiliate link templates (spec 2026-11-12) — build settings; unset = plain links.
-const PARTNER_TEMPLATES = linkTemplatesFromEnv(process.env);
 export default function TripDetailScreen() {
   const { id, video, wishVideo, wishPlace, beforeYouGo } = useLocalSearchParams<{ id: string; video?: string; wishVideo?: string; wishPlace?: string; beforeYouGo?: string }>();
   const router = useRouter();
