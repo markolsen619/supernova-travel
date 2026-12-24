@@ -756,7 +756,7 @@ export default function TripDetailScreen() {
   const placeBooking = useMemo(() => {
     if (!trip || !placeActivity) return null;
     const dayIndex = trip.days.findIndex((d) => d.activities.some((a) => a.id === placeActivity.id));
-    const near = destinationAt(trip, dayIndex >= 0 ? (dayDestinationIndices[dayIndex] ?? 0) : 0).name;
+    const city = destinationAt(trip, dayIndex >= 0 ? (dayDestinationIndices[dayIndex] ?? 0) : 0);
     const tripStart = trip.startDate ? trip.startDate.toDate() : null;
     const tripEnd = trip.endDate ? trip.endDate.toDate() : null;
     const stay = placeActivity.type === 'hotel'
@@ -768,7 +768,8 @@ export default function TripDetailScreen() {
       : { checkIn: tripStart, checkOut: tripEnd };
     return {
       type: placeActivity.type,
-      near,
+      near: city.name,
+      countryCode: city.countryCode,
       checkIn: stay.checkIn ? toCalendarDate(stay.checkIn) : null,
       checkOut: stay.checkOut ? toCalendarDate(stay.checkOut) : null,
     };

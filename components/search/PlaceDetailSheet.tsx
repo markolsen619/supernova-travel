@@ -19,7 +19,8 @@ import type { ThemeColors } from '@/constants/colors';
 import { usePlacesStore, type EnrichedPlace } from '@/stores/usePlacesStore';
 import type { ActivityType } from '@/types';
 import { PlaceReviewsSummary } from '@/components/places/PlaceReviewsSummary';
-import { buildBookingAction } from '@/utils/bookingLinks';
+import { bookingCountry, buildBookingAction, type BookingAction } from '@/utils/bookingLinks';
+import { PARTNER_TEMPLATES } from '@/utils/partnerLinks';
 import { activityPartner, activityPartnerUrl, isSightType, partnerIdsFromEnv, PARTNER_NAME } from '@/utils/activityBooking';
 import * as WebBrowser from 'expo-web-browser';
 import { enrichPlaceById } from '@/services/places/googlePlaces';
@@ -49,8 +50,8 @@ interface Props {
   addToTripLabel?: string;
   /**
    * What kind of stop this is, and the trip's dates, when the sheet was
-   * opened from an itinerary. Drives the booking hand-off: hotels go to
-   * Booking.com with those dates prefilled, everything else to Maps.
+   * opened from an itinerary. Drives the booking hand-off
+   * (utils/bookingLinks): hotels go to Booking.com with those dates prefilled.
    * Omitted on the globe, where a tapped place belongs to no trip yet and
    * there are no dates to carry.
    */
@@ -60,6 +61,8 @@ interface Props {
     checkOut: string | null;
     /** The city the stop is in, to narrow the Booking.com search. */
     near?: string | null;
+    /** That city's country, for a restaurant saved without its own. */
+    countryCode?: string | null;
   };
   /**
    * Override the resolved theme palette — search.tsx renders this sheet over
@@ -211,13 +214,13 @@ export function PlaceDetailSheet({
   );
 
   // Booking hand-off. From a trip stop: by the stop's type (hotels → Booking.com, sights → tours partner,
-  // the rest → Maps). On the globe, with no trip: only sights, as tickets and tours (owner, 2026-11-01).
+  // US and Canadian restaurants → OpenTable, the rest → Maps). On the globe, with no trip: only sights, as tickets and tours (owner, 2026-11-01).
   const partnerIds = partnerIdsFromEnv({
     EXPO_PUBLIC_GYG_PARTNER_ID: process.env.EXPO_PUBLIC_GYG_PARTNER_ID,
     EXPO_PUBLIC_VIATOR_PID: process.env.EXPO_PUBLIC_VIATOR_PID,
     EXPO_PUBLIC_VIATOR_MCID: process.env.EXPO_PUBLIC_VIATOR_MCID,
   });
-  const bookingAction = useMemo(() => (booking
+  const bookingAction = useMemo((): BookingAction | null => (booking
     ? buildBookingAction({
         type: booking.type,
         placeId: displayPlace.placeId,
@@ -226,8 +229,10 @@ export function PlaceDetailSheet({
         checkIn: booking.checkIn,
         checkOut: booking.checkOut,
         affiliateId: process.env.EXPO_PUBLIC_BOOKING_AFFILIATE_ID ?? null,
-        countryCode: displayPlace.countryCode ?? null,
+        countryCode: bookingCountry(booking.type, displayPlace.countryCode, booking.countryCode),
         partnerIds,
+        primaryType: displayPlace.primaryType,
+        openTableTemplate: PARTNER_TEMPLATES.openTable,
       })
     : isSightType(displayPlace.primaryType)
       ? {
@@ -245,6 +250,12 @@ export function PlaceDetailSheet({
     // rather than having to find the app again, which is the difference
     // between booking and abandoning.
     WebBrowser.openBrowserAsync(bookingAction.url);
+  }, [bookingAction]);
+
+  const handleFallback = useCallback(() => {
+    if (!bookingAction?.fallback) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    WebBrowser.openBrowserAsync(bookingAction.fallback.url);
   }, [bookingAction]);
 
   const typeLabel = humanizeType(displayPlace.primaryType);
@@ -391,6 +402,11 @@ export function PlaceDetailSheet({
           <Ticket size={18} color="#ffffff" weight="bold" />
           <Text style={styles.planBtnText}>{bookingAction.label}</Text>
           <ArrowRight size={16} color="rgba(255,255,255,0.7)" weight="bold" />
+        </TouchableOpacity>
+      ) : null}
+      {bookingAction?.fallback ? (
+        <TouchableOpacity style={styles.fallbackLink} onPress={handleFallback} activeOpacity={0.7} accessibilityRole="link">
+          <Text style={[styles.fallbackText, { color: colors.text.secondary }]}>{bookingAction.fallback.label}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -561,6 +577,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing['5'],
     marginTop: Spacing['1'],
   },
+  fallbackLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  fallbackText: { fontSize: FontSize.sm },
   planBtnText: {
     flex: 1,
     fontSize: FontSize.base,
