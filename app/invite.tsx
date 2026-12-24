@@ -47,7 +47,6 @@ export default function InviteScreen() {
       <WalletHeader title="Invite friends" onBack={handleBack} />
       <Animated.View style={[styles.fill, { opacity: fade }]}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={[styles.eyebrow, { color: colors.text.tertiary }]}>INVITE FRIENDS</Text>
           <Text style={[styles.title, { color: colors.text.primary }]} accessibilityRole="header">Give a month, get a month</Text>
           <Text style={[styles.body, { color: colors.text.secondary }]}>
             {paying
@@ -104,8 +103,7 @@ export default function InviteScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingHorizontal: Spacing['5'], paddingTop: Spacing['4'], paddingBottom: 100, gap: Spacing['4'] },
-  eyebrow: { fontSize: 11, fontWeight: FontWeight.medium, letterSpacing: 0.9 },
-  title: { fontSize: 28, fontWeight: FontWeight.semiBold, letterSpacing: -0.6, marginTop: -Spacing['2'] },
+  title: { fontSize: 28, fontWeight: FontWeight.semiBold, letterSpacing: -0.6 },
   body: { fontSize: 15, lineHeight: 22, marginTop: -Spacing['2'] },
   card: { borderRadius: BorderRadius.xl, borderWidth: StyleSheet.hairlineWidth, padding: Spacing['4'], gap: Spacing['2'] },
   cardEyebrow: { fontSize: 11, fontWeight: FontWeight.medium, letterSpacing: 0.9 },

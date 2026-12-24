@@ -1,5 +1,6 @@
 import type { ActivityType } from '@/types';
 import { activityPartner, activityPartnerUrl, PARTNER_NAME, type PartnerIds } from '@/utils/activityBooking';
+import { googleMapsPlaceUrl } from '@/utils/directions';
 import { openTableUrl, reservePartner, takesReservations } from '@/utils/restaurantBooking';
 
 /**
@@ -18,10 +19,10 @@ import { openTableUrl, reservePartner, takesReservations } from '@/utils/restaur
  *    hotels are the highest-value line in an itinerary.
  *
  *  - Sights go to a tours partner (utils/activityBooking), and restaurants in
- *    the US and Canada to OpenTable (utils/restaurantBooking), with the Google
+ *    the US and Canada to OpenTable (utils/restaurantBooking), with its
  *    Maps entry kept as a second link for a place OpenTable doesn't have.
  *
- *  - Everything else bookable goes to its Google Maps entry, which already
+ *  - Everything else bookable goes to its entry in a maps app, which already
  *    carries the place's own reserve / call / website actions. That is
  *    deliberate rather than lazy: fetching a website or phone number
  *    ourselves would move every place lookup into a pricier Places SKU, for
@@ -32,8 +33,10 @@ export interface BookingAction {
   /** Names the destination, so it is obvious this leaves the app. */
   label: string;
   url: string;
-  /** A second, quieter link for when the first may not have the place. */
-  fallback?: { label: string; url: string };
+  /** 'maps' goes to a maps app (services/openDirections), never the in-app browser: Google's page there asks for its app. */
+  opens: 'web' | 'maps';
+  /** A second, quieter link to the place in a maps app, for when `url` may not have the place. */
+  mapsFallback?: string;
 }
 
 export interface BookingActionInput {
@@ -62,15 +65,6 @@ export interface BookingActionInput {
 
 /** Types with nothing to book: free time, and a flight already ticketed. */
 const NOT_BOOKABLE: ReadonlySet<string> = new Set(['free', 'flight', 'transport']);
-
-function googleMapsUrl(placeId: string, name: string): string {
-  const query = encodeURIComponent(name.trim());
-  // query_place_id pins the exact place; without an id Maps still resolves a
-  // name search, which is the best available for a Mapbox-grounded stop.
-  return placeId
-    ? `https://www.google.com/maps/search/?api=1&query=${query}&query_place_id=${encodeURIComponent(placeId)}`
-    : `https://www.google.com/maps/search/?api=1&query=${query}`;
-}
 
 /**
  * Booking.com offers no public link to a property by anything we hold (its
@@ -109,23 +103,24 @@ export function buildBookingAction(input: BookingActionInput): BookingAction | n
   if (input.type && NOT_BOOKABLE.has(input.type)) return null;
 
   if (input.type === 'hotel') {
-    return { label: 'Book on Booking.com', url: bookingComUrl(input) };
+    return { label: 'Book on Booking.com', url: bookingComUrl(input), opens: 'web' };
   }
 
   // Sights: tickets and tours through an affiliate partner (owner, 2026-11-01).
   if (input.type === 'activity' && input.partnerIds) {
     const partner = activityPartner(input.countryCode);
-    return { label: `Find tickets & tours · ${PARTNER_NAME[partner]}`, url: activityPartnerUrl({ name: input.name, near: input.near ?? null, countryCode: input.countryCode ?? null }, input.partnerIds) };
+    return { label: `Find tickets & tours · ${PARTNER_NAME[partner]}`, opens: 'web', url: activityPartnerUrl({ name: input.name, near: input.near ?? null, countryCode: input.countryCode ?? null }, input.partnerIds) };
   }
 
-  const mapsUrl = googleMapsUrl(input.placeId, input.name);
+  const mapsUrl = googleMapsPlaceUrl(input.placeId, input.name);
   if (input.type === 'restaurant' && input.name.trim() && reservePartner(input.countryCode) && takesReservations(input.primaryType)) {
     return {
       label: 'Reserve a table · OpenTable',
       url: openTableUrl(bookingSearchText(input.name, input.near ?? null), input.openTableTemplate ?? null),
-      fallback: { label: 'Not on OpenTable? Call or see it on Google Maps', url: mapsUrl },
+      opens: 'web',
+      mapsFallback: 'Not on OpenTable? Call from Maps',
     };
   }
 
-  return { label: input.type === 'restaurant' ? 'Reserve or call' : 'Tickets and hours', url: mapsUrl };
+  return { label: input.type === 'restaurant' ? 'Reserve or call' : 'Tickets and hours', url: mapsUrl, opens: 'maps' };
 }
