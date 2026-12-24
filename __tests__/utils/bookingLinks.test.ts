@@ -31,6 +31,7 @@ describe('buildBookingAction — hotels', () => {
 
   it('sends hotels to Booking.com with the trip dates', () => {
     const action = buildBookingAction(hotel)!;
+    expect(action.opens).toBe('web');
     expect(action.url).toContain('booking.com');
     expect(action.url).toContain('checkin=2026-10-15');
     expect(action.url).toContain('checkout=2026-10-21');
@@ -101,14 +102,12 @@ describe('buildBookingAction — a table in the US and Canada', () => {
     checkIn: null, checkOut: null, affiliateId: null,
   };
 
-  it('offers a table on OpenTable, with Google Maps kept as the way to call', () => {
+  it('offers a table on OpenTable, with Maps kept as the way to call', () => {
     expect(buildBookingAction(zuni)).toEqual({
       label: 'Reserve a table · OpenTable',
       url: 'https://www.opentable.com/s?term=Zuni+Cafe%2C+San+Francisco',
-      fallback: {
-        label: 'Not on OpenTable? Call or see it on Google Maps',
-        url: 'https://www.google.com/maps/search/?api=1&query=Zuni%20Cafe&query_place_id=ChIJzuni',
-      },
+      opens: 'web',
+      mapsFallback: 'Not on OpenTable? Call from Maps',
     });
   });
 
@@ -120,7 +119,8 @@ describe('buildBookingAction — a table in the US and Canada', () => {
     const action = buildBookingAction({ ...zuni, countryCode })!;
     expect(action.label).toBe('Reserve or call');
     expect(action.url).toContain('google.com/maps');
-    expect(action.fallback).toBeUndefined();
+    expect(action.opens).toBe('maps');
+    expect(action.mapsFallback).toBeUndefined();
   });
 
   it('stays on Google Maps for a cafe, which takes no reservations', () => {
@@ -134,8 +134,7 @@ describe('buildBookingAction — a table in the US and Canada', () => {
   it('a stop typed by hand, with no place id, still gets both links by name', () => {
     const action = buildBookingAction({ ...zuni, placeId: '' })!;
     expect(action.label).toBe('Reserve a table · OpenTable');
-    expect(action.fallback!.url).toMatch(/google\.com\/maps\/search\/\?api=1&query=Zuni%20Cafe/);
-    expect(action.fallback!.url).not.toContain('query_place_id');
+    expect(action.mapsFallback).toBeTruthy();
   });
 
   it('carries the partner tag when there is one', () => {
@@ -145,7 +144,7 @@ describe('buildBookingAction — a table in the US and Canada', () => {
   it('leaves hotels and sights with one link', () => {
     const partnerIds = { gygPartnerId: null, viatorPid: null, viatorMcid: null };
     const sight = buildBookingAction({ ...zuni, type: 'activity', partnerIds })!;
-    expect([buildBookingAction({ ...hotel, countryCode: 'US' })!.fallback, sight.fallback]).toEqual([undefined, undefined]);
+    expect([buildBookingAction({ ...hotel, countryCode: 'US' })!.mapsFallback, sight.mapsFallback]).toEqual([undefined, undefined]);
     expect(sight.label).toContain('Viator');
   });
 });

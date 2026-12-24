@@ -1908,8 +1908,9 @@ export default function TripDetailScreen() {
           onDismiss={handleDismissPlace}
           onAddToTrip={handleShowPlaceOnMap}
           addToTripLabel="Show on map"
+          addToTripIcon={MapTrifold}
           // The stop's own type picks the destination — a hotel goes to
-          // Booking.com with these dates, anything else to its Maps entry.
+          // Booking.com with these dates, anything else as utils/bookingLinks says.
           booking={placeBooking ?? undefined}
         />
       ) : null}

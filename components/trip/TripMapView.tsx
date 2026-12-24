@@ -1134,7 +1134,7 @@ export function TripMapView({
         }
       }
       fitAllStops();
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-fit when the stop SET changes, not on every focus/fly helper identity change
+      // Only re-fit when the stop SET changes, not on every focus/fly helper identity change
     }, 300);
     return () => clearTimeout(timer);
   }, [grounded, focusActivityId]);
@@ -1601,7 +1601,7 @@ export function TripMapView({
       {!filming && (<>
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + Spacing['2'] }]}>
-        <TouchableOpacity onPress={onBack} style={styles.headerBtnCircle} hitSlop={8}>
+        <TouchableOpacity onPress={onBack} style={styles.headerBtnCircle} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeft size={18} color="#ffffff" weight="bold" />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>{tripTitle}</Text>
@@ -1665,7 +1665,8 @@ export function TripMapView({
               <TouchableOpacity
                 key={mode}
                 onPress={() => handleMode(mode)}
-                style={[styles.modeOption, active && { backgroundColor: colors.brand.purple }]}
+                hitSlop={{ top: 4, bottom: 4 }}
+              style={[styles.modeOption, active && { backgroundColor: colors.brand.purple }]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
@@ -1824,7 +1825,7 @@ export function TripMapView({
                 <ListBullets size={18} color={colors.brand.purple} weight="bold" />
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity onPress={() => setSelected(null)} hitSlop={8}>
+            <TouchableOpacity onPress={() => setSelected(null)} hitSlop={14} accessibilityRole="button" accessibilityLabel="Close">
               <X size={16} color={colors.text.tertiary} weight="bold" />
             </TouchableOpacity>
           </View>

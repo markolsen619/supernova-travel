@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
@@ -316,27 +317,8 @@ export function ShareTripSheet({ visible, trip, onClose }: ShareTripSheetProps) 
               </Animated.Text>
             )}
 
-            <TouchableOpacity
-              onPress={handleSend}
-              disabled={selected.length === 0 || sending}
-              style={[
-                styles.sendBtn,
-                {
-                  backgroundColor: colors.text.primary,
-                  opacity: selected.length === 0 ? 0.35 : 1,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={selected.length > 1 ? `Send to ${selected.length} people` : 'Send'}
-            >
-              {sending ? (
-                <ActivityIndicator color={colors.background.primary} />
-              ) : (
-                <Text style={[styles.sendText, { color: colors.background.primary }]}>
-                  {selected.length > 1 ? `Send to ${selected.length} people` : 'Send'}
-                </Text>
-              )}
-            </TouchableOpacity>
+            <Button label={selected.length > 1 ? `Send to ${selected.length} people` : 'Send'} size="lg" fullWidth haptic="none"
+              onPress={handleSend} loading={sending} disabled={selected.length === 0} style={styles.sendBtn} />
           </>
         )}
         {isLarge ? null : <View style={styles.bottomPad} />}
@@ -419,14 +401,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
   },
   result: { marginTop: Spacing['3'], fontSize: 13, textAlign: 'center' },
-  sendBtn: {
-    marginTop: Spacing['3'],
-    minHeight: 52,
-    borderRadius: BorderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendText: { fontSize: FontSize.md, fontWeight: FontWeight.semiBold },
+  sendBtn: { marginTop: Spacing['3'] },
   bottomPad: { height: Spacing['6'] },
   loading: { paddingVertical: Spacing['8'], alignItems: 'center' },
 });

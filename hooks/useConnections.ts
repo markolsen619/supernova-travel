@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useMemo } from 'react';
 import { collection, documentId, getDocs, limit, query, where } from 'firebase/firestore';
 import { useQuery } from '@tanstack/react-query';
@@ -59,5 +60,5 @@ export function useConnections(uid: string, kind: ConnectionKind) {
     () => (q.data ?? []).filter((u) => !moderation.blockedUids.has(u.uid)),
     [q.data, moderation],
   );
-  return { users, isLoading: q.isLoading, isError: q.isError, refetch: q.refetch };
+  return { users, isLoading: q.isLoading, isError: loadFailed(q), refetch: q.refetch };
 }

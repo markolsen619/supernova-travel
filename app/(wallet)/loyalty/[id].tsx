@@ -11,6 +11,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Medal } from 'phosphor-react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
+import { SkeletonCard } from '@/components/ui/Skeleton';
 import { useTheme } from '@/hooks/useTheme';
 import { WalletHeader } from '@/components/wallet/WalletHeader';
 import { useLoyaltyPrograms } from '@/hooks/useLoyaltyPrograms';
@@ -37,7 +39,7 @@ function formatExpiryDate(dateStr: string): string {
 export default function LoyaltyDetailScreen() {
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { loyaltyPrograms, deleteProgram } = useLoyaltyPrograms();
+  const { loyaltyPrograms, isLoading, isError, refetch, deleteProgram } = useLoyaltyPrograms();
 
   const program = loyaltyPrograms.find((p) => p.id === id);
 
@@ -74,6 +76,20 @@ export default function LoyaltyDetailScreen() {
       ],
     );
   }, [program, deleteProgram]);
+
+  // Opened cold from a notification or the widget, the list isn't here yet: that isn't "not found".
+  if (!program && (isLoading || isError)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <WalletHeader title="Loyalty program" onBack={handleBack} />
+        {isLoading ? (
+          <View style={{ paddingHorizontal: 20, paddingTop: 16 }}><SkeletonCard height={200} radius={20} /></View>
+        ) : (
+          <View style={styles.centered}><LoadErrorState title="Couldn't load this program" onRetry={refetch} /></View>
+        )}
+      </View>
+    );
+  }
 
   if (!program) {
     return (

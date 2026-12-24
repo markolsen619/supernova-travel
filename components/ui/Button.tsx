@@ -36,6 +36,8 @@ interface ButtonProps {
    * avoid a double-buzz), or an explicit level to override the default.
    */
   haptic?: Haptic;
+  /** Only when the label alone is ambiguous out of context, e.g. "Invite Sam" in a list of Invites. */
+  accessibilityLabel?: string;
   /**
    * Override the resolved theme palette — for the rare Button rendered on an
    * always-dark immersive screen (e.g. the welcome splash), where useTheme()
@@ -83,6 +85,7 @@ export function Button({
   icon: Icon,
   iconPosition = 'left',
   haptic,
+  accessibilityLabel,
   colors: colorsOverride,
 }: ButtonProps) {
   const { colors: themeColors } = useTheme();
@@ -114,6 +117,13 @@ export function Button({
     danger: colors.semantic.error,
   };
 
+  // The label is set explicitly: while loading, the text is replaced by a spinner.
+  const a11y = {
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: accessibilityLabel ?? label,
+    accessibilityState: { disabled: isDisabled, busy: loading },
+  };
+
   const iconEl = Icon ? (
     <Icon size={sz.iconSize} color={iconColorByVariant[variant]} weight="bold" />
   ) : null;
@@ -121,6 +131,7 @@ export function Button({
   if (variant === 'hero') {
     return (
       <TouchableOpacity
+        {...a11y}
         onPress={handlePress}
         disabled={isDisabled}
         hitSlop={size === 'sm' ? smHitSlop : undefined}
@@ -160,6 +171,7 @@ export function Button({
 
   return (
     <TouchableOpacity
+      {...a11y}
       onPress={handlePress}
       disabled={isDisabled}
       activeOpacity={0.7}

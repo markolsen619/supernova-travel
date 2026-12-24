@@ -74,12 +74,14 @@ export function usePackingList(trip: Trip | undefined, isOwner: boolean, uid: st
   const invalidate = () => queryClient.invalidateQueries({ queryKey });
 
   const addItem = useMutation({
+    meta: { failure: "Couldn't add that to the list" },
     mutationFn: ({ label, category, addedByUid }: { label: string; category: string; addedByUid: string }) =>
       addPackingItem(tripId!, { label, category, addedByUid }),
     onSuccess: invalidate,
   });
 
   const toggleItem = useMutation({
+    meta: { failure: "Couldn't update that item" },
     mutationFn: ({ itemId, checked }: { itemId: string; checked: boolean }) =>
       setPackingChecked(tripId!, itemId, checked),
     onMutate: async ({ itemId, checked }) => {
@@ -96,6 +98,7 @@ export function usePackingList(trip: Trip | undefined, isOwner: boolean, uid: st
   });
 
   const deleteItem = useMutation({
+    meta: { failure: "Couldn't delete that item" },
     mutationFn: (itemId: string) => deletePackingItem(tripId!, itemId),
     onSuccess: invalidate,
   });

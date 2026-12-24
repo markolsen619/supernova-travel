@@ -13,7 +13,10 @@ import { SPRING } from '@/constants/motion';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, X, ArrowRight, NavigationArrow, Star, Clock, Plus, Ticket } from 'phosphor-react-native';
+import { MapPin, X, NavigationArrow, Phone, Star, Clock, Plus, Sparkle, Ticket } from 'phosphor-react-native';
+import { Button } from '@/components/ui/Button';
+import { activityIcon, type PhosphorIcon } from '@/constants/icons';
+import { placeCardActions, type PlaceCardAction } from '@/utils/placeCardActions';
 import { useTheme } from '@/hooks/useTheme';
 import type { ThemeColors } from '@/constants/colors';
 import { usePlacesStore, type EnrichedPlace } from '@/stores/usePlacesStore';
@@ -24,7 +27,7 @@ import { PARTNER_TEMPLATES } from '@/utils/partnerLinks';
 import { activityPartner, activityPartnerUrl, isSightType, partnerIdsFromEnv, PARTNER_NAME } from '@/utils/activityBooking';
 import * as WebBrowser from 'expo-web-browser';
 import { enrichPlaceById } from '@/services/places/googlePlaces';
-import { openDirections } from '@/services/openDirections';
+import { openDirections, openPlaceInMaps } from '@/services/openDirections';
 import { placePhotoUris } from '@/services/places/placePhotos';
 import { Image as CachedImage } from 'expo-image';
 import { AddToTripSheet } from '@/components/search/AddToTripSheet';
@@ -48,6 +51,8 @@ interface Props {
   showReviews?: boolean;
   /** Overrides the "Add to Trip" button label — e.g. "Add to This Day". */
   addToTripLabel?: string;
+  /** Its icon, when the button does something other than add. */
+  addToTripIcon?: PhosphorIcon;
   /**
    * What kind of stop this is, and the trip's dates, when the sheet was
    * opened from an itinerary. Drives the booking hand-off
@@ -106,6 +111,7 @@ export function PlaceDetailSheet({
   onDismiss,
   onAddToTrip,
   addToTripLabel,
+  addToTripIcon,
   booking,
   colors: colorsOverride,
   showReviews,
@@ -214,7 +220,7 @@ export function PlaceDetailSheet({
   );
 
   // Booking hand-off. From a trip stop: by the stop's type (hotels → Booking.com, sights → tours partner,
-  // US and Canadian restaurants → OpenTable, the rest → Maps). On the globe, with no trip: only sights, as tickets and tours (owner, 2026-11-01).
+  // US and Canadian restaurants → OpenTable, the rest → a maps app). On the globe, with no trip: only sights, as tickets and tours (owner, 2026-11-01).
   const partnerIds = partnerIdsFromEnv({
     EXPO_PUBLIC_GYG_PARTNER_ID: process.env.EXPO_PUBLIC_GYG_PARTNER_ID,
     EXPO_PUBLIC_VIATOR_PID: process.env.EXPO_PUBLIC_VIATOR_PID,
@@ -237,26 +243,39 @@ export function PlaceDetailSheet({
     : isSightType(displayPlace.primaryType)
       ? {
           label: `Find tickets & tours · ${PARTNER_NAME[activityPartner(displayPlace.countryCode)]}`,
+          opens: 'web',
           url: activityPartnerUrl({ name: displayPlace.name, near: null, countryCode: displayPlace.countryCode ?? null }, partnerIds),
         }
       : null),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- partnerIds come from build-time env and never change
   [booking, displayPlace.placeId, displayPlace.name, displayPlace.countryCode, displayPlace.primaryType]);
 
+  const { name, lat, lng, placeId } = displayPlace;
+  const hasPosition = lat != null && lng != null;
+  const handleMaps = useCallback(() => openPlaceInMaps({ name, lat, lng, placeId: placeId || null }), [name, lat, lng, placeId]);
+  const handleDirections = useCallback(() => openDirections({ name, lat, lng, placeId: placeId || null }), [name, lat, lng, placeId]);
+
   const handleBook = useCallback(() => {
     if (!bookingAction) return;
+    if (bookingAction.opens === 'maps') { handleMaps(); return; }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     // In-app browser, not Linking.openURL: the user comes back with a tap
     // rather than having to find the app again, which is the difference
     // between booking and abandoning.
     WebBrowser.openBrowserAsync(bookingAction.url);
-  }, [bookingAction]);
+  }, [bookingAction, handleMaps]);
 
-  const handleFallback = useCallback(() => {
-    if (!bookingAction?.fallback) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    WebBrowser.openBrowserAsync(bookingAction.fallback.url);
-  }, [bookingAction]);
+  // Every button on the card is the app's own Button: one filled, the rest alike (owner, 2026-12-24).
+  const actions = placeCardActions({ fromTrip: !!booking, scoped: !!onAddToTrip, hasBooking: !!bookingAction, hasPosition });
+  const bookIcon: PhosphorIcon = bookingAction?.opens === 'maps'
+    ? Phone
+    : booking?.type === 'hotel' || booking?.type === 'restaurant' ? activityIcon(booking.type).Icon : Ticket;
+  const actionProps: Record<PlaceCardAction, { label: string; icon: PhosphorIcon; onPress: () => void }> = {
+    book: { label: bookingAction?.label ?? '', icon: bookIcon, onPress: handleBook },
+    plan: { label: 'Plan a trip here', icon: Sparkle, onPress: handlePlanTrip },
+    add: { label: addToTripLabel ?? 'Add to trip', icon: addToTripIcon ?? Plus, onPress: handleOpenAddToTrip },
+    directions: { label: 'Directions', icon: NavigationArrow, onPress: handleDirections },
+  };
 
   const typeLabel = humanizeType(displayPlace.primaryType);
   const fromTrip = !!booking;
@@ -305,7 +324,7 @@ export function PlaceDetailSheet({
             </Text>
           ) : null}
         </View>
-        <TouchableOpacity onPress={onDismiss} hitSlop={12} style={styles.dismissBtn}>
+        <TouchableOpacity onPress={onDismiss} hitSlop={12} style={styles.dismissBtn} accessibilityRole="button" accessibilityLabel="Close">
           <X size={18} color={colors.text.tertiary} weight="bold" />
         </TouchableOpacity>
       </View>
@@ -390,65 +409,25 @@ export function PlaceDetailSheet({
         </Text>
       ) : null}
 
-      {/* CTAs */}
-      {bookingAction ? (
-        <TouchableOpacity
-          style={[styles.planBtn, { backgroundColor: colors.brand.purple }]}
-          onPress={handleBook}
-          activeOpacity={0.85}
-          accessibilityRole="link"
-          accessibilityLabel={bookingAction.label}
-        >
-          <Ticket size={18} color="#ffffff" weight="bold" />
-          <Text style={styles.planBtnText}>{bookingAction.label}</Text>
-          <ArrowRight size={16} color="rgba(255,255,255,0.7)" weight="bold" />
-        </TouchableOpacity>
-      ) : null}
-      {bookingAction?.fallback ? (
-        <TouchableOpacity style={styles.fallbackLink} onPress={handleFallback} activeOpacity={0.7} accessibilityRole="link">
-          <Text style={[styles.fallbackText, { color: colors.text.secondary }]}>{bookingAction.fallback.label}</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      {/* Open in Maps (owner, 2026-11-08). */}
-      {displayPlace.lat != null && displayPlace.lng != null ? (
-        <TouchableOpacity
-          style={[styles.directionsBtn, { borderColor: colors.background.cardBorder }]}
-          onPress={() => openDirections({ name: displayPlace.name, lat: displayPlace.lat, lng: displayPlace.lng, placeId: displayPlace.placeId || null })}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={`Directions to ${displayPlace.name}`}
-        >
-          <NavigationArrow size={16} color={colors.text.primary} weight="bold" />
-          <Text style={[styles.directionsText, { color: colors.text.primary }]}>Directions</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      {/* Opened from a trip stop, you're already planning a trip here — its place is
-          photos and reviews instead (PlaceReviewsSummary below). */}
-      {!fromTrip && (
-      <TouchableOpacity
-        style={[bookingAction ? styles.addToTripBtn : styles.planBtn, bookingAction ? { borderColor: colors.brand.purple } : { backgroundColor: colors.brand.purple }]}
-        onPress={handlePlanTrip}
-        activeOpacity={0.85}
-      >
-        {/* Outlined (purple on the sheet) when the booking button above is the filled one. */}
-        <NavigationArrow size={18} color={bookingAction ? colors.brand.purple : '#ffffff'} weight="bold" />
-        <Text style={[styles.planBtnText, bookingAction ? { color: colors.brand.purple } : null]}>Plan a trip here</Text>
-        <ArrowRight size={16} color={bookingAction ? colors.brand.purple : 'rgba(255,255,255,0.7)'} weight="bold" />
-      </TouchableOpacity>
-      )}
-
-      <TouchableOpacity
-        style={[styles.addToTripBtn, { borderColor: colors.brand.purple }]}
-        onPress={handleOpenAddToTrip}
-        activeOpacity={0.85}
-      >
-        <Plus size={18} color={colors.brand.purple} weight="bold" />
-        <Text style={[styles.addToTripBtnText, { color: colors.brand.purple }]}>
-          {addToTripLabel ?? 'Add to Trip'}
-        </Text>
-      </TouchableOpacity>
+      {/* Actions (utils/placeCardActions). Each handler fires its own haptic. */}
+      <View style={styles.actions}>
+        {actions.primary ? (
+          <Button {...actionProps[actions.primary]} haptic="none" fullWidth colors={colors} style={styles.action} />
+        ) : null}
+        {actions.wide.map((a) => (
+          <Button key={a} {...actionProps[a]} variant="secondary" haptic="none" fullWidth colors={colors} style={styles.action} />
+        ))}
+        <View style={styles.actionRow}>
+          {actions.row.map((a) => (
+            <Button key={a} {...actionProps[a]} variant="secondary" haptic="none" colors={colors} style={styles.rowAction} />
+          ))}
+        </View>
+        {bookingAction?.mapsFallback && hasPosition ? (
+          <TouchableOpacity style={styles.fallbackLink} onPress={handleMaps} activeOpacity={0.7} accessibilityRole="link">
+            <Text style={[styles.fallbackText, { color: colors.text.secondary }]}>{bookingAction.mapsFallback}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {/* Travelers' photos and reviews (docs/superpowers/specs/2026-10-09-place-reviews-design.md). Only a
           Google place id is shared by everyone; a Mapbox-only stop has none, so nothing to review yet. */}
@@ -456,10 +435,13 @@ export function PlaceDetailSheet({
         <PlaceReviewsSummary placeId={displayPlace.placeId} placeName={displayPlace.name} colors={colors} fromTrip={fromTrip} />
       ) : null}
 
-      {/* Required Google attribution — must appear whenever Google place data is shown */}
-      <Text style={[styles.attribution, { color: colors.text.tertiary }]}>
-        Powered by Google
-      </Text>
+      {/* Required Google attribution — must appear whenever Google place data is shown. A stop placed by Mapbox
+          has no Google id and shows none. */}
+      {displayPlace.placeId ? (
+        <Text style={[styles.attribution, { color: colors.text.tertiary }]}>
+          Powered by Google
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -503,8 +485,6 @@ export function PlaceDetailSheet({
 
 const styles = StyleSheet.create({
   photoCredit: { position: 'absolute', left: 6, right: 6, bottom: 4, fontSize: 9, color: 'rgba(255,255,255,0.9)', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 },
-  directionsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing['2'], minHeight: 44, borderRadius: BorderRadius.lg, borderWidth: StyleSheet.hairlineWidth, marginTop: Spacing['2'] },
-  directionsText: { fontSize: FontSize.base, fontWeight: FontWeight.medium },
   sheet: {
     position: 'absolute',
     bottom: 0,
@@ -567,40 +547,13 @@ const styles = StyleSheet.create({
 
   summary: { fontSize: FontSize.sm, lineHeight: FontSize.sm * 1.5 },
 
-  planBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing['2'],
-    borderRadius: BorderRadius.xl,
-    paddingVertical: Spacing['4'],
-    paddingHorizontal: Spacing['5'],
-    marginTop: Spacing['1'],
-  },
+  actions: { gap: Spacing['2'], marginTop: Spacing['1'] },
+  action: { minHeight: 48 },
+  actionRow: { flexDirection: 'row', gap: Spacing['2'] },
+  // Half the card each: tighter sides so "Add to Day 12" stays on one line.
+  rowAction: { flex: 1, minHeight: 48, paddingHorizontal: Spacing['3'] },
   fallbackLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   fallbackText: { fontSize: FontSize.sm },
-  planBtnText: {
-    flex: 1,
-    fontSize: FontSize.base,
-    fontWeight: FontWeight.bold,
-    color: '#ffffff',
-  },
-
-  addToTripBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing['2'],
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    paddingVertical: Spacing['4'],
-    paddingHorizontal: Spacing['5'],
-    backgroundColor: 'rgba(167,139,250,0.08)',
-  },
-  addToTripBtnText: {
-    fontSize: FontSize.base,
-    fontWeight: FontWeight.bold,
-  },
 
   attribution: {
     fontSize: FontSize.xs ?? 11,

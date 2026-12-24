@@ -65,7 +65,8 @@ export function PastTripReview({ draft, onEdit, onSave, error, noLocations, plac
           <Text style={[styles.dayHead, { color: colors.text.primary }]}>Day {index + 1}</Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onEdit({ type: 'dayCity', day: index, city: (day.city + 1) % draft.cities.length }); }}
-            style={[styles.cityPill, { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder }]}
+            hitSlop={6}
+              style={[styles.cityPill, { backgroundColor: colors.background.card, borderColor: colors.background.cardBorder }]}
             accessibilityRole="button"
             accessibilityLabel={`Day ${index + 1} is in ${draft.cities[day.city]?.name ?? 'a city'}. Tap to change`}
           >

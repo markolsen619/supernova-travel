@@ -1,3 +1,4 @@
+import { errorForPeople } from '@/utils/mutationFailure';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -199,9 +200,7 @@ export default function AiGeneratingScreen() {
   // Only render generic error UI for other error types
   if (error && !isResourceExhausted) {
     const message =
-      error instanceof Error
-        ? error.message
-        : 'Something went wrong. Try again in a moment.';
+      errorForPeople(error, 'Something went wrong. Try again in a moment.');
 
     return (
       <View style={styles.screen}>

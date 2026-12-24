@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useState, useCallback } from 'react';
 import {
   View,
@@ -7,6 +8,8 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
+import { errorForPeople } from '@/utils/mutationFailure';
+import { Button } from '@/components/ui/Button';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +21,7 @@ import { useTripList } from '@/hooks/useTripList';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTheme } from '@/hooks/useTheme';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonListRow } from '@/components/ui/Skeleton';
 import { Trip } from '@/types';
 import { ThemeColors } from '@/constants/colors';
@@ -83,7 +87,8 @@ export default function CreateTripPostScreen() {
   const { colors } = useTheme();
   const uid = useAuthStore((s) => s.user?.uid ?? '');
   const { createTripPost, isUploading } = useCreatePost();
-  const { data: trips, isLoading } = useTripList(uid);
+  const tripsQuery = useTripList(uid);
+  const { data: trips, isLoading, refetch } = tripsQuery;
 
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [caption, setCaption] = useState('');
@@ -104,7 +109,7 @@ export default function CreateTripPostScreen() {
       if (router.canDismiss()) router.dismissAll();
       router.navigate(AFTER_POST_ROUTE); // Explore: its From travelers row shows the new post (Home has no feed now)
     } catch (e: unknown) {
-      Alert.alert('Share failed', e instanceof Error ? e.message : 'Check your connection and try again.');
+      Alert.alert("Couldn't share your trip", errorForPeople(e));
     }
   }, [selectedTrip, isUploading, caption, createTripPost]);
 
@@ -143,6 +148,8 @@ export default function CreateTripPostScreen() {
             <SkeletonListRow key={i} />
           ))}
         </View>
+      ) : loadFailed(tripsQuery) ? (
+        <View style={styles.emptyContainer}><LoadErrorState title="Couldn't load your trips" onRetry={refetch} /></View>
       ) : !trips || trips.length === 0 ? (
         <View style={styles.emptyContainer}>
           <EmptyState
@@ -197,20 +204,8 @@ export default function CreateTripPostScreen() {
                 maxLength={500}
               />
 
-              <TouchableOpacity
-                style={[
-                  styles.shareButton,
-                  { backgroundColor: colors.action.primary },
-                  !canShare && styles.shareButtonDisabled,
-                ]}
-                onPress={handleShare}
-                disabled={!canShare}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.shareButtonText, { color: colors.action.primaryText }]}>
-                  {isUploading ? 'Sharing…' : 'Share trip'}
-                </Text>
-              </TouchableOpacity>
+              <Button label="Share trip" size="lg" fullWidth haptic="none"
+                onPress={handleShare} loading={isUploading} disabled={!canShare} />
             </View>
           }
           showsVerticalScrollIndicator={false}
@@ -308,17 +303,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     minHeight: 100,
     textAlignVertical: 'top',
-  },
-  shareButton: {
-    borderRadius: BorderRadius.full,
-    paddingVertical: Spacing['4'],
-    alignItems: 'center',
-  },
-  shareButtonDisabled: {
-    opacity: 0.4,
-  },
-  shareButtonText: {
-    fontSize: FontSize.md,
-    fontWeight: FontWeight.semiBold,
   },
 });

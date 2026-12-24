@@ -96,6 +96,7 @@ export function useExpenseMutations(tripId: string) {
   });
 
   const deleteExpense = useMutation({
+    meta: { failure: "Couldn't delete this expense" },
     mutationFn: (expenseId: string) => deleteDoc(doc(db, 'trips', tripId, 'expenses', expenseId)),
     onSuccess: invalidate,
   });

@@ -236,7 +236,8 @@ export default function DmThreadScreen() {
         <TouchableOpacity
           onPress={handleSend}
           disabled={!text.trim()}
-          style={[styles.sendBtn, { backgroundColor: text.trim() ? colors.text.primary : colors.background.sunken }]}
+          hitSlop={2}
+              style={[styles.sendBtn, { backgroundColor: text.trim() ? colors.text.primary : colors.background.sunken }]}
           accessibilityLabel="Send message"
         >
           <PaperPlaneRight size={18} color={text.trim() ? colors.background.primary : colors.text.disabled} weight="fill" />

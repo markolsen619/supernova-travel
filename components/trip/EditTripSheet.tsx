@@ -301,7 +301,8 @@ export function EditTripSheet({ visible, trip, onClose, onDeleted }: EditTripShe
                         key={value}
                         disabled={unavailable}
                         onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setVisibility(value); }}
-                        style={[
+                        hitSlop={{ top: 4, bottom: 4 }}
+              style={[
                           unavailable && { opacity: 0.4 },
                           styles.visibilityChip,
                           {

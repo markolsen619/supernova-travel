@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+import { SheetHandle, SheetSurface } from '@/components/ui/SheetSurface';
 import * as Haptics from 'expo-haptics';
 import { CalendarBlank, X } from 'phosphor-react-native';
 import type { ThemeColors } from '@/constants/colors';
@@ -66,19 +66,11 @@ export function DayPickerSheet({ visible, days, onSelect, onClose, colors }: Day
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={[styles.sheetWrap, { height: dayPickerHeight(sorted.length, windowHeight) }]}>
-          {Platform.OS === 'ios' ? (
-            <BlurView intensity={90} tint="dark" style={styles.fill}>
-              <SheetBody onClose={onClose} colors={colors}>
-                <FlashList data={sorted} renderItem={renderRow} keyExtractor={(d) => d.id} contentContainerStyle={styles.listContent} />
-              </SheetBody>
-            </BlurView>
-          ) : (
-            <View style={[styles.fill, styles.androidBg]}>
-              <SheetBody onClose={onClose} colors={colors}>
-                <FlashList data={sorted} renderItem={renderRow} keyExtractor={(d) => d.id} contentContainerStyle={styles.listContent} />
-              </SheetBody>
-            </View>
-          )}
+          <SheetSurface colors={colors}>
+            <SheetBody onClose={onClose} colors={colors}>
+              <FlashList data={sorted} renderItem={renderRow} keyExtractor={(d) => d.id} contentContainerStyle={styles.listContent} />
+            </SheetBody>
+          </SheetSurface>
         </View>
       </View>
     </Modal>
@@ -88,7 +80,7 @@ export function DayPickerSheet({ visible, days, onSelect, onClose, colors }: Day
 function SheetBody({ children, onClose, colors }: { children: React.ReactNode; onClose: () => void; colors: ThemeColors }) {
   return (
     <View style={styles.body}>
-      <View style={styles.handle} />
+      <SheetHandle colors={colors} />
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Add to which day?</Text>
         <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Close">
@@ -108,16 +100,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     overflow: 'hidden',
   },
-  fill: { flex: 1 },
-  androidBg: { backgroundColor: 'rgba(10,10,26,0.97)' },
   body: { flex: 1, padding: Spacing['5'], gap: Spacing['4'] },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 2,
-    alignSelf: 'center',
-  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
   listContent: { paddingTop: Spacing['1'], paddingBottom: Spacing['4'] },

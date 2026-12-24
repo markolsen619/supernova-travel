@@ -15,6 +15,7 @@ import { Plus, CaretLeft, AirplaneTilt } from 'phosphor-react-native';
 import * as Haptics from 'expo-haptics';
 import { FeedCard } from '@/components/feed/FeedCard';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadErrorState } from '@/components/ui/LoadErrorState';
 import { SkeletonCard } from '@/components/ui/Skeleton';
 import { ScreenEntrance } from '@/components/ui/ScreenEntrance';
 import { useFeed } from '@/hooks/useFeed';
@@ -50,7 +51,7 @@ export default function FeedScreen() {
   const screenFocused = useIsFocused();
   const listRef = useRef<FlashListRef<FeedItem<Post>>>(null);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useFeed('forYou');
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } = useFeed('forYou');
 
 
   const moderation = useModeration();
@@ -228,6 +229,8 @@ export default function FeedScreen() {
 
       {isLoading ? (
         <SkeletonCard width={feedWidth} height={height} radius={0} style={isLarge ? styles.centered : undefined} />
+      ) : isError && items.length === 0 ? (
+        <View style={styles.emptyContainer}><LoadErrorState title="Couldn't load the feed" onRetry={refetch} /></View>
       ) : items.length === 0 ? (
         <View style={styles.emptyContainer}>
           <EmptyState

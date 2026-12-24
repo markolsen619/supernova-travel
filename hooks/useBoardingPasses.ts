@@ -1,3 +1,4 @@
+import { loadFailed } from '@/utils/loadFailed';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc, doc, updateDoc, deleteDoc, orderBy } from 'firebase/firestore';
 import { db } from '@/services/firebase';
@@ -8,7 +9,7 @@ export function useBoardingPasses() {
   const uid = useAuthStore((s) => s.user?.uid ?? null);
   const queryClient = useQueryClient();
 
-  const { data: boardingPasses = [], isLoading } = useQuery({
+  const listQuery = useQuery({
     queryKey: ['boardingPasses', uid],
     enabled: !!uid,
     staleTime: 1000 * 60 * 2,
@@ -23,6 +24,7 @@ export function useBoardingPasses() {
       return snap.docs.map((d) => ({ id: d.id, ...d.data() } as BoardingPass));
     },
   });
+  const { data: boardingPasses = [], isLoading, refetch } = listQuery;
 
   const addPass = useMutation({
     mutationFn: async (pass: Omit<BoardingPass, 'id'>) => {
@@ -48,6 +50,7 @@ export function useBoardingPasses() {
   });
 
   const deletePass = useMutation({
+    meta: { failure: "Couldn't delete this boarding pass" },
     mutationFn: async (passId: string) => {
       await deleteDoc(doc(db, 'boarding_passes', passId));
     },
@@ -58,5 +61,5 @@ export function useBoardingPasses() {
     },
   });
 
-  return { boardingPasses, isLoading, addPass, updatePass, deletePass };
+  return { boardingPasses, isLoading, isError: loadFailed(listQuery), refetch, addPass, updatePass, deletePass };
 }

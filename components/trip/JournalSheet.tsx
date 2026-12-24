@@ -19,11 +19,11 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+import { SheetHandle, SheetSurface } from '@/components/ui/SheetSurface';
 import * as Haptics from 'expo-haptics';
 import { X, Plus, Notebook } from 'phosphor-react-native';
 import { useTheme } from '@/hooks/useTheme';
@@ -117,12 +117,12 @@ export function JournalSheet({ visible, tripId, dayId, activity, isOwner, onClos
     onClose();
   }, [onClose]);
 
-  const { Icon: TypeIcon, color: accentColor } = activityIcon(activity.type);
+  const { Icon: TypeIcon } = activityIcon(activity.type);
   const hasContent = photoUrls.length > 0 || !!note;
 
   const sheetContent = (
     <View style={[styles.content, { paddingBottom: Spacing['6'] }]}>
-      <View style={styles.handle} />
+      <SheetHandle colors={colors} />
 
       {/* Header — "YOUR VISIT" is the whole point of the distinction from
           PlaceDetailSheet's Google-sourced "ABOUT THIS PLACE". */}
@@ -206,7 +206,7 @@ export function JournalSheet({ visible, tripId, dayId, activity, isOwner, onClos
           {!hasContent && !isOwner && (
             <View style={styles.emptyRow}>
               <Notebook size={18} color={colors.text.disabled} weight="duotone" />
-              <Text style={[styles.emptyText, { color: colors.text.tertiary }]}>No journal entry yet.</Text>
+              <Text style={[styles.emptyText, { color: colors.text.tertiary }]}>Nothing written for this stop yet</Text>
             </View>
           )}
 
@@ -215,23 +215,8 @@ export function JournalSheet({ visible, tripId, dayId, activity, isOwner, onClos
           ) : null}
 
           {isOwner && (
-            <TouchableOpacity
-              onPress={handleSave}
-              disabled={!dirty || saving}
-              activeOpacity={0.85}
-              style={[
-                styles.saveBtn,
-                { backgroundColor: dirty ? accentColor : colors.background.sunken },
-              ]}
-            >
-              {saving ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <Text style={[styles.saveBtnText, { color: dirty ? '#ffffff' : colors.text.disabled }]}>
-                  {dirty ? 'Save' : 'Saved'}
-                </Text>
-              )}
-            </TouchableOpacity>
+            <Button label={dirty ? 'Save' : 'Saved'} fullWidth haptic="none" colors={colors}
+              onPress={handleSave} loading={saving} disabled={!dirty} />
           )}
 
           <View style={styles.typeRow}>
@@ -248,13 +233,9 @@ export function JournalSheet({ visible, tripId, dayId, activity, isOwner, onClos
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={handleClose} />
         <View style={[styles.sheetWrap, { height: sheetHeight }]}>
-          {Platform.OS === 'ios' ? (
-            <BlurView intensity={90} tint="dark" style={styles.fill}>
-              {sheetContent}
-            </BlurView>
-          ) : (
-            <View style={[styles.fill, styles.androidBg]}>{sheetContent}</View>
-          )}
+          <SheetSurface colors={colors}>
+            {sheetContent}
+          </SheetSurface>
         </View>
       </View>
     </Modal>
@@ -274,8 +255,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     overflow: 'hidden',
   },
-  fill: { flex: 1 },
-  androidBg: { backgroundColor: 'rgba(10,10,26,0.97)' },
 
   content: { padding: Spacing['5'], gap: Spacing['3'] },
   // Horizontal FlashList needs an explicit height on `style` (not just
@@ -283,14 +262,6 @@ const styles = StyleSheet.create({
   // a size, which stalls layout for this whole auto-height sheet and the
   // Modal renders as an empty backdrop with no visible content at all.
   photoList: { height: PHOTO_SIZE },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: Spacing['1'],
-  },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing['3'] },
   headerText: { flex: 1 },
@@ -333,13 +304,6 @@ const styles = StyleSheet.create({
 
   errorText: { fontSize: FontSize.xs },
 
-  saveBtn: {
-    borderRadius: BorderRadius.full,
-    paddingVertical: Spacing['3'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveBtnText: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
 
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing['1'], marginTop: Spacing['1'] },
   typeText: { fontSize: 10, flexShrink: 1 },

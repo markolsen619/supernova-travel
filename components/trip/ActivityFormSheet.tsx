@@ -13,6 +13,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
+import { Button } from '@/components/ui/Button';
 import { TrashSimple } from 'phosphor-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/hooks/useTheme';
@@ -340,23 +341,8 @@ export function ActivityFormSheet({
             </View>
           ) : null}
 
-          <TouchableOpacity
-            onPress={handleSubmit}
-            disabled={!title.trim() || busy}
-            style={[
-              styles.sheetAddBtn,
-              { backgroundColor: title.trim() && !busy ? colors.brand.purple : colors.background.cardBorder },
-            ]}
-            activeOpacity={0.8}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text style={[styles.sheetAddBtnText, { color: title.trim() ? '#fff' : colors.text.tertiary }]}>
-                {mode === 'edit' ? 'Save changes' : 'Add activity'}
-              </Text>
-            )}
-          </TouchableOpacity>
+          <Button label={mode === 'edit' ? 'Save changes' : 'Add activity'} size="lg" fullWidth haptic="none"
+            onPress={handleSubmit} loading={submitting} disabled={!title.trim() || busy} style={styles.sheetAddBtn} />
           </DismissKeyboardView>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -426,14 +412,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
   },
-  sheetAddBtn: {
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing['4'],
-    alignItems: 'center',
-    marginTop: Spacing['2'],
-  },
-  sheetAddBtnText: {
-    fontSize: FontSize.base,
-    fontWeight: FontWeight.semiBold,
-  },
+  sheetAddBtn: { marginTop: Spacing['2'] },
 });

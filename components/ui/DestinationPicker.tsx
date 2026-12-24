@@ -163,6 +163,7 @@ export function DestinationPicker({ visible, onSelect, onClose }: DestinationPic
             <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Where to?</Text>
             <TouchableOpacity
               onPress={handleClose}
+              hitSlop={4}
               style={[styles.closeBtn, { backgroundColor: colors.background.sunken }]}
               activeOpacity={0.7}
               accessibilityLabel="Close"

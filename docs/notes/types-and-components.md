@@ -34,7 +34,9 @@ Domain types and the component inventory. Moved word for word from `CLAUDE.md` o
 - `GenerateTripRequest`: destination, countryCode, startDate/endDate (ISO string | null), durationDays, travelStyle, mustSee[], preferences
 
 UI primitives in `components/ui/`:
-- `Button` — variants: `primary` (LinearGradient purple→pink), `secondary`, `ghost`, `danger`; sizes: `sm | md | lg`; props: `label`, `onPress`, `loading?`, `disabled?`
+- `Button` — the only way to draw a button (don't hand-draw one with `brand.purple`: it matches in dark and is wrong in light). Variants `primary` (near-black in light, purple in dark), `hero` (gradient, one per flow), `secondary`, `ghost`, `danger`; sizes `sm | md | lg`; `loading`, `icon`, `haptic="none"` when the handler fires its own, `accessibilityLabel` when the label is ambiguous. It sets its own accessibility role and state
+- **Sheet background** — `SheetSurface` + `SheetHandle` (`components/ui/SheetSurface.tsx`): frosted dark on the dark palette and over maps, solid card in light. Pass the same `colors` as the content. Never draw `BlurView tint="dark"` in a sheet: in light mode the text is near-black too
+- **Failed loads and actions** (2026-12-24) — `LoadErrorState` with `utils/loadFailed.ts` for a query with nothing to show (offline queries pause: `isLoading` and `isError` are both false). A mutation with `meta: { failure: "Couldn't …" }` gets an alert from the MutationCache in `app/_layout.tsx`; leave it out when the screen shows its own error, or people get two. Show a caught error through `errorForPeople`, never `e.message`
 - `GlassCard` — `BlurView` frosted glass with configurable `intensity`
 - `Avatar` — sizes: `xs | sm | md | lg | xl`; props: `uri?`, `name`, `size`
 - `Badge` — pill/tag component

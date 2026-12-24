@@ -129,7 +129,8 @@ export function BookedSomethingSheet({ target, tripId, days, startDay, onClose }
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
                   {days.map((d, i) => (
                     <Pressable key={d.id} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setDayIndex(i); }}
-                      style={[styles.dayChip, { backgroundColor: i === dayIndex ? `${colors.brand.purple}1F` : colors.background.sunken }]}
+                      hitSlop={{ top: 4, bottom: 4 }}
+              style={[styles.dayChip, { backgroundColor: i === dayIndex ? `${colors.brand.purple}1F` : colors.background.sunken }]}
                       accessibilityRole="button" accessibilityState={{ selected: i === dayIndex }} accessibilityLabel={dayLabel(d, startDay)}>
                       <Text style={[styles.dayText, { color: i === dayIndex ? colors.brand.purple : colors.text.secondary }]}>{dayLabel(d, startDay)}</Text>
                     </Pressable>

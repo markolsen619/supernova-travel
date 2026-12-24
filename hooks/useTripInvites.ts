@@ -30,6 +30,7 @@ interface InviteResult {
 export function useInviteFriend(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { failure: "Couldn't send that invite" },
     mutationFn: (inviteeUid: string) => {
       const fn = httpsCallable<{ tripId: string; inviteeUid: string }, InviteResult>(functions, 'inviteToTrip');
       return fn({ tripId, inviteeUid }).then((r) => r.data);
@@ -51,6 +52,7 @@ interface RespondResult {
 export function useRespondToInvite() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { failure: "Couldn't send your answer" },
     mutationFn: ({ tripId, accept }: { tripId: string; accept: boolean }) => {
       const fn = httpsCallable<{ tripId: string; accept: boolean }, RespondResult>(functions, 'respondToTripInvite');
       return fn({ tripId, accept }).then((r) => r.data);
