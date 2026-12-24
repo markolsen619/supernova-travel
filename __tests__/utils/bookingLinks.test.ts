@@ -1,4 +1,4 @@
-import { buildBookingAction, bookingSearchText } from '@/utils/bookingLinks';
+import { bookingCountry, bookingSearchText, buildBookingAction } from '@/utils/bookingLinks';
 
 const hotel = {
   type: 'hotel' as const,
@@ -92,6 +92,80 @@ describe('buildBookingAction — restaurants and activities', () => {
     })!;
     expect(action.url).toContain('Tasca');
     expect(action.url).not.toContain('query_place_id');
+  });
+});
+
+describe('buildBookingAction — a table in the US and Canada', () => {
+  const zuni = {
+    type: 'restaurant' as const, placeId: 'ChIJzuni', name: 'Zuni Cafe', near: 'San Francisco', countryCode: 'US',
+    checkIn: null, checkOut: null, affiliateId: null,
+  };
+
+  it('offers a table on OpenTable, with Google Maps kept as the way to call', () => {
+    expect(buildBookingAction(zuni)).toEqual({
+      label: 'Reserve a table · OpenTable',
+      url: 'https://www.opentable.com/s?term=Zuni+Cafe%2C+San+Francisco',
+      fallback: {
+        label: 'Not on OpenTable? Call or see it on Google Maps',
+        url: 'https://www.google.com/maps/search/?api=1&query=Zuni%20Cafe&query_place_id=ChIJzuni',
+      },
+    });
+  });
+
+  it('works the same in Canada', () => {
+    expect(buildBookingAction({ ...zuni, name: 'Alo', near: 'Toronto', countryCode: 'CA' })!.url).toContain('opentable.com');
+  });
+
+  it.each([['France', 'FR'], ['an unknown country', null]])('stays on Google Maps in %s, with no second link', (_, countryCode) => {
+    const action = buildBookingAction({ ...zuni, countryCode })!;
+    expect(action.label).toBe('Reserve or call');
+    expect(action.url).toContain('google.com/maps');
+    expect(action.fallback).toBeUndefined();
+  });
+
+  it('stays on Google Maps for a cafe, which takes no reservations', () => {
+    expect(buildBookingAction({ ...zuni, primaryType: 'cafe' })!.label).toBe('Reserve or call');
+  });
+
+  it('stays on Google Maps when the place has no name to search for', () => {
+    expect(buildBookingAction({ ...zuni, name: ' ' })!.url).toContain('google.com/maps');
+  });
+
+  it('a stop typed by hand, with no place id, still gets both links by name', () => {
+    const action = buildBookingAction({ ...zuni, placeId: '' })!;
+    expect(action.label).toBe('Reserve a table · OpenTable');
+    expect(action.fallback!.url).toMatch(/google\.com\/maps\/search\/\?api=1&query=Zuni%20Cafe/);
+    expect(action.fallback!.url).not.toContain('query_place_id');
+  });
+
+  it('carries the partner tag when there is one', () => {
+    expect(buildBookingAction({ ...zuni, openTableTemplate: 'https://tp.test/r?u={url}' })!.url).toMatch(/^https:\/\/tp\.test\//);
+  });
+
+  it('leaves hotels and sights with one link', () => {
+    const partnerIds = { gygPartnerId: null, viatorPid: null, viatorMcid: null };
+    const sight = buildBookingAction({ ...zuni, type: 'activity', partnerIds })!;
+    expect([buildBookingAction({ ...hotel, countryCode: 'US' })!.fallback, sight.fallback]).toEqual([undefined, undefined]);
+    expect(sight.label).toContain('Viator');
+  });
+});
+
+describe('bookingCountry', () => {
+  it('uses the place’s own country first, for a stop across the border from its city', () => {
+    expect(bookingCountry('restaurant', 'CA', 'US')).toBe('CA');
+  });
+
+  it('uses the city’s country for a restaurant saved without one', () => {
+    expect(bookingCountry('restaurant', null, 'US')).toBe('US');
+    expect(bookingCountry('restaurant', '', 'US')).toBe('US');
+  });
+
+  it('leaves other stops as they were: only the place’s own', () => {
+    expect(bookingCountry('activity', null, 'US')).toBeNull();
+  });
+
+  it('is unknown when neither has one', () => {
+    expect(bookingCountry('restaurant', null, null)).toBeNull();
   });
 });
 
