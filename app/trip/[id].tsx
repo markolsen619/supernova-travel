@@ -76,6 +76,7 @@ import { BeforeYouGoSheet } from '@/components/trip/BeforeYouGoSheet';
 import { internationalCountries, showBeforeYouGo, tripCountries } from '@/utils/beforeYouGo';
 import { homeRegion } from '@/utils/homeRegion';
 import { HolidayLine } from '@/components/ui/HolidayLine';
+import { GoldenHourLine } from '@/components/ui/GoldenHourLine';
 import { dayCountry } from '@/utils/holidays';
 import { trainLink, type LegCity } from '@/utils/trainLinks';
 import { linkTemplatesFromEnv } from '@/utils/partnerLinks';
@@ -1273,7 +1274,16 @@ export default function TripDetailScreen() {
                       const c = [trip.destination, ...(trip.additionalDestinations ?? [])][day.destinationIndex ?? 0] ?? trip.destination;
                       return <DayWeatherBadge lat={c.lat} lng={c.lng} date={dayDateFor(tripStartDay, day.dayNumber)} />;
                     })()}
-                    notice={<HolidayLine countryCode={dayCountry(trip, day.destinationIndex)} date={dayDateFor(tripStartDay, day.dayNumber)} />}
+                    notice={(() => {
+                      const c = [trip.destination, ...(trip.additionalDestinations ?? [])][day.destinationIndex ?? 0] ?? trip.destination;
+                      const date = dayDateFor(tripStartDay, day.dayNumber);
+                      return (
+                        <>
+                          <HolidayLine countryCode={dayCountry(trip, day.destinationIndex)} date={date} />
+                          <GoldenHourLine countryCode={c.countryCode ?? null} lat={c.lat} lng={c.lng} date={date} />
+                        </>
+                      );
+                    })()}
                     onReorderActivities={canEditItinerary ? handleReorderActivities : undefined}
                     onDeleteDay={canEditItinerary ? () => (ci !== undefined && routeSaved ? deleteDayInCity(day, ci) : handleDeleteDay(day)) : undefined}
                     resolvingActivityId={resolvingActivityId}

@@ -17,6 +17,7 @@ import { FontSize, FontWeight } from '@/constants/typography';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { DayWeatherBadge } from '@/components/ui/DayWeatherBadge';
 import { HolidayLine } from '@/components/ui/HolidayLine';
+import { GoldenHourLine } from '@/components/ui/GoldenHourLine';
 import { toCalendarDate } from '@/utils/calendarDate';
 
 export const TodayCard = memo(function TodayCard({ trip, info, booking }: { trip: TripWithDays; info: TodayInfo; booking: DayBooking | null }) {
@@ -41,6 +42,7 @@ export const TodayCard = memo(function TodayCard({ trip, info, booking }: { trip
             <>
               <DayWeatherBadge lat={c.lat} lng={c.lng} date={toCalendarDate(new Date())} />
               <HolidayLine countryCode={c.countryCode ?? null} date={toCalendarDate(new Date())} />
+              <GoldenHourLine countryCode={c.countryCode ?? null} lat={c.lat} lng={c.lng} date={toCalendarDate(new Date())} />
             </>
           );
         })()}
