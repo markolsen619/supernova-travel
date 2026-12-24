@@ -1,6 +1,6 @@
 # Reserve a table
 
-**Status:** design approved in conversation by the owner 2026-12-23; spec awaiting the owner's review. Ships in 1.2.4.
+**Status:** approved by the owner 2026-12-23. Ships in 1.2.4.
 
 ## Why
 

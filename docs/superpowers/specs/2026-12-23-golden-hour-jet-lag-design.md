@@ -1,6 +1,6 @@
 # Golden hour and jet lag
 
-**Status:** design approved in conversation by the owner 2026-12-23; spec awaiting the owner's review. Ships in 1.2.4.
+**Status:** approved by the owner 2026-12-23. Ships in 1.2.4. Wording brought in line with the tested prototype the same day.
 
 ## Why
 
@@ -38,7 +38,7 @@ An older phone may not know a newer zone name, or the reverse (`Europe/Kyiv` and
 
 ### Golden hour (`utils/sunTimes.ts`, pure)
 
-- `sunTimes(date, lat, lng, zone)` uses NOAA's solar position formulas. Sunrise and sunset are when the sun's centre is 0.833° below the horizon. **Evening golden hour starts when the sun is 6° up and ends at sunset.** A prototype gave the same times as MET Norway, within one minute, for sunrise and sunset in Lisbon, Kyoto, Auckland, Honolulu, Reykjavik and New York (eight comparisons; the 6° time has no outside source to compare with).
+- `sunTimes(date, lat, lng, zone)` uses NOAA's solar position formulas. Sunrise and sunset are when the sun's centre is 0.833° below the horizon. **Evening golden hour starts when the sun is 6° up and ends at sunset.** A prototype gave the same times as MET Norway, within one minute, for sunrise and sunset in Lisbon, Kyoto, Auckland, Honolulu, Reykjavik, New York and Kiritimati (14 comparisons, all in the tests; the 6° time has no outside source to compare with).
 - Only the evening is shown. Morning golden hour would double the line for something few people get up for.
 
 | The day | Line |
@@ -63,10 +63,11 @@ An older phone may not know a newer zone name, or the reverse (`Europe/Kyiv` and
 **From and to.** The destination is the trip's **first** city. Home is the first of these that exists:
 
 1. The origin airport's zone of the viewer's **own** earliest flight linked to the trip, if it leaves on or before the trip's first day. (A later flight, such as Kyoto to Bangkok mid-trip, says nothing about home.) Other members' flights don't count, since they may leave from elsewhere.
-2. The zone remembered for this trip on this phone (`jetLagHome:{tripId}`, AsyncStorage).
-3. Before the trip starts, the phone's own zone, which is then remembered. The phone changes zone on landing, so without this the card would vanish exactly when it's needed.
+2. Until two days before the trip, the phone's own zone, which is remembered for this trip on this phone (`jetLagHome:{tripId}`, AsyncStorage) and replaces one remembered earlier. Someone who opens their next trip while still away on this one would otherwise keep the wrong home for good.
+3. From the day before, the remembered zone. The phone changes zone on landing, so without this the card would vanish exactly when it's needed, and a layover must not replace home.
+4. With nothing remembered, the phone's own zone the day before, which is then remembered; never once the trip has started.
 
-The difference is taken at noon UTC on the trip's first day, so daylight saving is right, and brought into −12 to +12 hours. Los Angeles to Tokyo is 7 hours **west**, not 17 east.
+The difference is taken at noon UTC on the trip's first day, so daylight saving is right, and brought into −12 to +12 hours. Los Angeles to Tokyo is 7 hours **west**, not 17 east. That shorter way round decides the advice; the card's title still states what the clocks show ("17 hours ahead").
 
 **Direction.** West: the body clock moves later. East up to 9.5 hours: earlier. East beyond 9.5: **later**. The clock moves about 1 hour a day earlier but 1.5 hours a day later, so past that point going the long way round is quicker.
 
@@ -77,8 +78,9 @@ The difference is taken at noon UTC on the trip's first day, so daylight saving 
 | Earlier | low + 2 h to low + 7 h | the 5 h before, up to low + 2 h |
 | Later | low − 9 h to low − 2 h | low to low + 6 h |
 
-- Each window is cut to that day's daylight at the destination (`sunTimes`) and rounded to the half hour. A "get" window under 1 hour, or an "avoid" window under 3 hours, isn't shown.
-- When the low point has reached 4 AM, or no "get" window remains, the day reads "Get outside in daylight whenever you like."
+- Each window is cut to that day's daylight at the destination (`sunTimes`) and to waking hours (7 AM – 11 PM), then rounded to the half hour. When a window wraps past midnight and leaves two parts, the longer one is used. A "get" window under 1 hour, or an "avoid" window under 3 hours, isn't shown.
+- When the low point has reached 4 AM, or neither window remains, the day reads "Get outside in daylight whenever you like." If only an "avoid" window remains, the day shows that line alone.
+- A day on which the sun doesn't rise is left out.
 - Only days that are on the trip are listed, so a 3-day trip shows two full days.
 - The windows assume the traveler did **not** move their sleep before leaving. If they did, the "get" windows still push the clock the right way; assuming the opposite could push it the wrong way.
 
@@ -86,8 +88,8 @@ These rules match the published examples: 3 hours east gives morning light, 6 ho
 
 **The card**, above the country sections:
 
-- Eyebrow `JET LAG`; title "Kyoto is 9 hours ahead" (or "behind"; half hours as "10½ hours").
-- **Before you leave:** "For 3 nights, go to bed an hour earlier each night." Later instead of earlier when the clock moves later. Hidden once the trip has started.
+- Eyebrow `JET LAG`; title "Kyoto is 9 hours ahead" (or "behind"; half hours as "10½ hours"), by the clocks.
+- **Before you leave:** "For 3 nights, go to bed an hour earlier each night." Later instead of earlier when the clock moves later. With fewer than 3 nights left it counts those; one night reads "Tonight, go to bed an hour earlier." Hidden once the trip has started.
 - **The day you arrive:** "Stay up until about 10 PM. If you nap, keep it under 30 minutes."
 - **First, second and third full day:** "Get daylight 3 PM – 5 PM. Before that, from 10 AM, wear sunglasses or stay in." (Kyoto in December, 9 hours ahead, first full day.) The avoid line comes after the daylight one when that is the order of the day. Days are named, not dated, because an overnight flight's arrival date isn't always known.
 - Footer: "Based on sleeping 11 PM to 7 AM. General guidance, not medical advice. Don't drive when you're sleepy."
